@@ -1,58 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# IaCMan CE
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+IaCMan CE is a self-hosted inventory of the infrastructure you rent from several providers: servers, dedicated machines, volumes, IP addresses, domains, load balancers and applications, in one place, with what each of them costs.
 
-## About Laravel
+It reads your providers through their APIs, keeps what it finds in a PostgreSQL database and shows it in a web panel in English, French and Spanish. It notices when a resource disappears from a provider, groups the machines of one host into logical servers, and adds up the monthly cost per currency and per provider. It never changes anything at a provider: it only reads.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```mermaid
+%%{init: {"theme": "neutral"}}%%
+flowchart LR
+    P["Your providers<br/>read-only APIs<br/>Hetzner, OVHcloud, Gandi<br/>Contabo, Dokploy"]
+    subgraph STACK["Compose stack"]
+        S["scheduler<br/>collects every hour"]
+        D[("PostgreSQL")]
+        A["app<br/>web panel"]
+        S --> D
+        A --> D
+    end
+    U["You"]
+    P --> S
+    U --> A
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Status
+
+Version 0.x. The code works and is tested, but the extension API (the `IacMan\` namespace) and the database schema may still change between minor versions. Pin the image to a version, read the release notes before upgrading, and back up the database.
+
+## What it does not do
+
+- **No roles.** Every account can see and change everything. Give an account only to people you trust with the whole inventory. Sign-in is a local email and password; there is no registration page and no password reset by mail.
+- **Few prices.** Only Hetzner Cloud returns what a resource costs. For the other providers the cost is typed by hand on the resource, and a cost you typed is never overwritten by a later collection.
+- **No HTTPS by itself.** The application speaks plain HTTP on 127.0.0.1. Put a reverse proxy with TLS in front of it before exposing it.
+- **No currency conversion.** Amounts are added per currency.
+
+## Quick start
+
+You need Docker with the Compose plugin, `git` and `openssl`, and a read-only API token from one provider. This starts the stack with Hetzner Cloud; the other providers are listed in [docs/configuration.md](docs/configuration.md).
+
+```sh
+git clone https://github.com/gnusam/iacman-ce.git
+cd iacman-ce
+cp .env.example .env
+sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+```
+
+Open `.env`, remove the `#` in front of `HCLOUD_TOKEN=` and paste your token after the equals sign. If port 8080 is taken on your machine, change `IACMAN_PORT` in the same file. Then:
+
+```sh
+docker compose up -d --build
+docker compose exec app php artisan iacman:create-admin you@example.com
+```
+
+The second command asks for a password of at least 12 characters, twice, without showing it. Open <http://localhost:8080/admin> (or your `IACMAN_PORT`), sign in, and run the first collection instead of waiting for the hour:
+
+```sh
+docker compose exec app php artisan iacman:collect
+```
+
+`docker compose exec app php artisan iacman:doctor` lists the integrations, the instances that are configured and the variables that are missing, without ever printing a value.
+
+## Secrets
+
+- **Secrets reach the application through the environment of the container, nothing else.** They are read when needed and are never written to the configuration cache, to a log, or to the database. The `.env` file is not read by the application: Compose hands it to the containers as environment variables.
+- **Every variable also accepts a `_FILE` variant** that holds the path of a file, for Docker or Kubernetes secrets: `HCLOUD_TOKEN_FILE=/run/secrets/hcloud_token`.
+- **Do not pass a password with `docker exec -e` or `docker compose exec -e`.** The value is visible in the process list of the host (`ps`) and in the shell history. The administrator password is asked at a hidden prompt; in a script, use `IACMAN_ADMIN_PASSWORD_FILE` with a file that is read-only for its owner, never `IACMAN_ADMIN_PASSWORD` on a command line.
+- Compose keeps the database password in `.env`, which should be readable by you only (`chmod 600 .env`).
+
+## Database
+
+The collector and the reconciliation share a lock so that they never write the inventory at the same time. It is a PostgreSQL advisory lock held by a session of its own, which means that **it does not work through a connection pooler in transaction mode** (PgBouncer with `pool_mode = transaction`, for example): the lock would be released between two statements. Connect IaCMan CE to PostgreSQL directly, or through a pooler in session mode. The bundled `db` service needs no pooler.
+
+## Upgrading
+
+Pull or rebuild the image and run `docker compose up -d`. The web container applies the migrations when it starts. Back up first: `docker compose exec db pg_dump -U iacman iacman > iacman.sql`.
+
+## Going further
+
+- [Configuration](docs/configuration.md): every variable, several accounts of one provider, the scheduled commands, the volumes.
+- [Extending](docs/extending.md): add an integration with a package and a derived image. A runnable example is in [examples/extend](examples/extend/README.md).
+- [Security policy](SECURITY.md).
+- In other languages: [French](docs/README.fr.md) and [Spanish](docs/README.es.md).
 
 ## Contributing
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```sh
+scripts/test            # the test suite, inside the development stack
+scripts/scan-public     # secrets, addresses and internal terms, in the tree and in the history
+scripts/smoke           # builds the production image and starts compose.yaml
+scripts/smoke-extend    # builds the extension example on top of it
+```
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Development runs in Docker only: `docker compose -f compose.dev.yaml up -d --build`, then `docker compose -f compose.dev.yaml exec app composer install`.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,36 @@
+# IaCMan CE en français
+
+IaCMan CE est un inventaire auto-hébergé de l'infrastructure louée chez plusieurs fournisseurs : serveurs, machines dédiées, volumes, adresses IP, domaines, load balancers et applications, avec le coût de chacun. Il lit les API des fournisseurs, garde le résultat dans PostgreSQL et l'affiche dans un panel web en anglais, français et espagnol. Il ne modifie jamais rien chez un fournisseur.
+
+Version 0.x : l'API d'extension et le schéma de la base peuvent encore changer entre deux versions mineures. La documentation complète est en anglais dans le [README](../README.md).
+
+## Démarrage
+
+Il faut Docker avec le plugin Compose, `git`, `openssl` et un token d'API en lecture seule chez un fournisseur (ici Hetzner Cloud).
+
+```sh
+git clone https://github.com/gnusam/iacman-ce.git
+cd iacman-ce
+cp .env.example .env
+sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+```
+
+Ouvrir `.env`, retirer le `#` devant `HCLOUD_TOKEN=` et coller le token après le signe égal. Si le port 8080 est pris, changer `IACMAN_PORT` dans le même fichier. Puis :
+
+```sh
+docker compose up -d --build
+docker compose exec app php artisan iacman:create-admin vous@example.com
+```
+
+La seconde commande demande un mot de passe d'au moins 12 caractères, deux fois, sans l'afficher. Le panel est sur <http://localhost:8080/admin>. `docker compose exec app php artisan iacman:collect` lance la première collecte sans attendre l'heure suivante.
+
+## À savoir
+
+- Les secrets passent uniquement par l'environnement Docker. Chaque variable accepte une variante `_FILE` qui donne le chemin d'un fichier (secret Docker). Ne passez pas un mot de passe par `docker exec -e` : il est visible dans `ps` ; utilisez `_FILE` ou la saisie au prompt.
+- Il n'y a pas de rôles : tout compte voit et modifie tout. La connexion est un email et un mot de passe locaux.
+- Seul Hetzner Cloud renvoie des prix ; pour les autres fournisseurs, le coût se saisit à la main sur la ressource, et une valeur saisie n'est jamais écrasée par une collecte.
+- Le verrou d'inventaire est un advisory lock PostgreSQL : il ne fonctionne pas derrière un pooler en mode transaction (PgBouncer `pool_mode = transaction`).
+- Le container parle en HTTP simple sur 127.0.0.1 : placez un reverse proxy avec TLS devant.
+
+Les variables de chaque fournisseur et les commandes planifiées sont décrites dans [configuration.md](configuration.md), l'écriture d'une extension dans [extending.md](extending.md).
