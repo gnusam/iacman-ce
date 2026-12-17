@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\SetLocale;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -44,6 +46,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Indigo,
             ])
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
+            ->userMenuItems($this->localeMenuItems())
             ->resources(PanelResources::apply($this->kernelResources(), $registry->replacements()))
             ->plugins($registry->plugins())
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -59,6 +62,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
+                SetLocale::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 AuthenticateSession::class,
@@ -68,6 +72,24 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * One entry per language, each posting to locale.update. The current language is marked
+     * with a check.
+     *
+     * @return list<Action>
+     */
+    protected function localeMenuItems(): array
+    {
+        return array_map(
+            fn (string $locale): Action => Action::make("locale-{$locale}")
+                ->label(fn (): string => __("core.locale.{$locale}"))
+                ->icon(fn (): ?string => app()->getLocale() === $locale ? 'heroicon-o-check' : 'heroicon-o-language')
+                ->url(fn (): string => route('locale.update', $locale))
+                ->postToUrl(),
+            SetLocale::SUPPORTED,
+        );
     }
 
     /** @return list<class-string<\Filament\Resources\Resource>> */
