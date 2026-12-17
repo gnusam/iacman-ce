@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Smoke test of the extension path: a derived image that adds a package to IaCMan CE.
+#
+# It builds the CE image, then examples/extend on top of it with a canary Composer credential
+# passed as a build secret, and checks on a throwaway project that the package is inactive
+# without its variable, active with it, that it synchronises its two clients, that the CE image
+# alone does not know it and that the canary is in no layer. Everything is removed at the end.
+#
+# Usage: scripts/smoke-extend      (SMOKE_PORT overrides the host port, 18092 by default)
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+project="iacman-extend-smoke"
+base_image="iacman-extend-smoke-base:test"
+image="iacman-extend-smoke:test"
+port="${SMOKE_PORT:-18092}"
+canary="CANARY-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+work="$(mktemp -d "${TMPDIR:-/tmp}/iacman-extend-smoke.XXXXXX")"
+env_file="$work/smoke.env"
+auth_file="$work/auth.json"
+failures=0
+
+compose() {
+    docker compose -p "$project" -f compose.yaml --env-file "$env_file" "$@"
+}
+
+cleanup() {
+    compose down --volumes --remove-orphans > /dev/null 2>&1 || true
+    docker image rm -f "$image" "$base_image" > /dev/null 2>&1 || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+check() {
+    local label="$1"
+    shift
+    if "$@"; then
+        echo "ok    $label"
+    else
+        echo "FAIL  $label"
+        failures=$((failures + 1))
+    fi
+}
+
+doctor_line() {
+    compose exec -T app php artisan iacman:doctor | grep '^acme_sample'
+}
+
+doctor_says() {
+    doctor_line | grep -q "$@"
+}
+
+sync_clients() {
+    compose exec -T app php artisan iacman:sync-clients | grep -q acme_sample
+}
+
+client_count() {
+    [ "$(compose exec -T db psql -U iacman -d iacman -tAc "select count(*) from clients where source = 'acme_sample'" | tr -d '[:space:]')" = "$1" ]
+}
+
+page_routed() {
+    local routes
+    routes="$(compose exec -T app php artisan route:list --path=admin/acme-sample)" || return 2
+    grep -q 'admin/acme-sample' <<< "$routes"
+}
+
+# Succeeds only when the command found nothing (status 1), not when it could not run (status 2).
+not() {
+    local status=0
+    "$@" || status=$?
+    [ "$status" -eq 1 ]
+}
+
+page_not_routed() {
+    not page_routed
+}
+
+# The two searches take the needle as an argument: the controls look for text that must be
+# there, so that a search which cannot find anything does not pass for a clean image.
+# Captured first: under pipefail, `grep -q` closing the pipe early would fail the producer.
+in_history() {
+    local history
+    history="$(docker history --no-trunc "$image")" || return 2
+    grep -q -- "$1" <<< "$history"
+}
+
+in_filesystem() {
+    local found
+    found="$(docker run --rm --network none --entrypoint sh "$image" -c "grep -r -l -- '$1' /app /root /run /usr/src 2> /dev/null; true")" || return 2
+    [ -n "$found" ]
+}
+
+ce_image_knows_nothing_of_it() {
+    local output
+    output="$(docker run --rm --network none -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" "$base_image" php artisan iacman:doctor)" || return 1
+    grep -q 'hetzner_cloud' <<< "$output" && ! grep -q 'acme_sample' <<< "$output"
+}
+
+{
+    echo "APP_KEY=base64:$(head -c 32 /dev/urandom | base64)"
+    echo "POSTGRES_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')"
+    echo "APP_URL=http://127.0.0.1:$port"
+    echo "IACMAN_PORT=$port"
+    echo "IACMAN_IMAGE=$image"
+    echo "IACMAN_ENV_FILE=$env_file"
+} > "$env_file"
+
+printf '{"http-basic": {"packages.example.com": {"username": "build", "password": "%s"}}}\n' "$canary" > "$auth_file"
+
+docker build --network host --target production --tag "$base_image" "$root"
+docker build --network host --build-arg "BASE_IMAGE=$base_image" --secret "id=composer_auth,src=$auth_file" --tag "$image" examples/extend
+
+compose up --detach --wait --no-build
+
+check "the CE image alone does not know acme_sample" ce_image_knows_nothing_of_it
+check "doctor lists acme_sample as not configured without its variable" doctor_says 'not configured'
+check "the package page is not routed while inactive" page_not_routed
+
+echo "ACME_SAMPLE_TOKEN=a-fictitious-token" >> "$env_file"
+compose up --detach --wait --no-build --force-recreate app scheduler
+
+check "doctor lists acme_sample as configured with its variable" doctor_says -E 'default +configured'
+check "the package page is routed once active" page_routed
+check "no client before the synchronisation" client_count 0
+check "iacman:sync-clients runs on the package source" sync_clients
+check "the two clients are in the database" client_count 2
+check "control: docker history shows the composer require layer" in_history 'acme/iacman-sample:@dev'
+check "control: the image files hold the package" in_filesystem 'acme/iacman-sample'
+check "the build credential is not in docker history" not in_history "$canary"
+check "the build credential is not in the image files" not in_filesystem "$canary"
+
+if [ "$failures" -ne 0 ]; then
+    echo "smoke-extend: $failures check(s) failed"
+    exit 1
+fi
+echo "smoke-extend: all checks passed"
