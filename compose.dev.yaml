@@ -8,6 +8,8 @@ services:
       context: .
       target: base
     restart: unless-stopped
+    # Generates a local APP_KEY into the ignored .env, then starts FrankenPHP.
+    command: ["sh", "/app/docker/dev/start.sh"]
     environment:
       APP_ENV: local
       APP_DEBUG: "true"

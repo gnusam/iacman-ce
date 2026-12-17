@@ -19,6 +19,9 @@ RUN install-php-extensions \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Shared by the dev and production images: no call arguments in stack traces.
+COPY docker/php/iacman.ini /usr/local/etc/php/conf.d/zz-iacman.ini
+
 WORKDIR /app
 
 # Dependencies first so a source change does not reinstall them. Nothing on this path may
