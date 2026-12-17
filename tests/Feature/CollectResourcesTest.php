@@ -336,6 +336,11 @@ class CollectResourcesTest extends TestCase
             'protection' => ['delete' => false, 'api_token' => self::CANARY],
             'nested' => ['deeper' => ['environment' => ['SECRET_KEY' => self::CANARY], 'region' => 'r1']],
             'list' => [['name' => 'one', 'private_key' => self::CANARY]],
+            // Under names that tell nothing.
+            'settings' => [['key' => 'DB_PASSWORD', 'value' => self::CANARY]],
+            'composeFile' => "services:\n  web:\n    environment:\n      - DB_PASSWORD=".self::CANARY,
+            'repository' => 'https://'.self::CANARY.'@git.example.com/app.git',
+            'object' => (object) ['payload' => json_encode(['password' => self::CANARY])],
         ];
         FakeCollectorIntegration::$behaviour['fake-cloud'] = fn () => [
             // Through fromArray(), which redacts.
