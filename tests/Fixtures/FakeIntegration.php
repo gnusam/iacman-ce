@@ -3,7 +3,6 @@
 namespace Tests\Fixtures;
 
 use Filament\Contracts\Plugin;
-use Filament\Panel;
 use IacMan\Contracts\ClientSource;
 use IacMan\Contracts\Integration;
 use IacMan\Contracts\IntegrationContext;
@@ -51,7 +50,7 @@ class FakeIntegration implements Integration
         $context->commands([FakeCommand::class]);
         $context->schedule(fn (Schedule $schedule) => $schedule->command('fake:ping')->hourly());
         $context->filamentPlugin($this->plugin());
-        $context->replaceResource('Kernel\\Resource', 'Fake\\Resource');
+        $context->replaceResource(KernelFixtureResource::class, ReplacementFixtureResource::class);
         $context->resourceType('fake_thing', 'fake.thing', 'heroicon-o-cube', 'primary');
         $context->resourceFilter(fn ($resource, $provider): bool => true);
         $context->clientSource(new class implements ClientSource
@@ -87,16 +86,6 @@ class FakeIntegration implements Integration
 
     protected function plugin(): Plugin
     {
-        return new class implements Plugin
-        {
-            public function getId(): string
-            {
-                return 'fake';
-            }
-
-            public function register(Panel $panel): void {}
-
-            public function boot(Panel $panel): void {}
-        };
+        return new FakePlugin;
     }
 }

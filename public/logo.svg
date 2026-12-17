@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" role="img" aria-label="IaCMan">
+  <g fill="none" stroke="#4f46e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 5 L42 14 L24 23 L6 14 Z"/>
+    <path d="M6 24 L24 33 L42 24"/>
+    <path d="M6 34 L24 43 L42 34"/>
+  </g>
+  <text x="54" y="32" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="700" fill="#4f46e5">IaC<tspan fill="#64748b" font-weight="400">Man</tspan></text>
+</svg>

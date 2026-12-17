@@ -10,6 +10,8 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
 use Tests\Fixtures\FakeIntegration;
+use Tests\Fixtures\KernelFixtureResource;
+use Tests\Fixtures\ReplacementFixtureResource;
 use Tests\TestCase;
 
 class IntegrationRegistryTest extends TestCase
@@ -60,7 +62,7 @@ class IntegrationRegistryTest extends TestCase
         $this->assertCount(1, $registry->commands());
         $this->assertCount(1, $registry->schedules());
         $this->assertCount(1, $registry->plugins());
-        $this->assertSame(['Kernel\\Resource' => 'Fake\\Resource'], $registry->replacements());
+        $this->assertSame([KernelFixtureResource::class => ReplacementFixtureResource::class], $registry->replacements());
         $this->assertSame(['fake_thing' => ['labelKey' => 'fake.thing', 'icon' => 'heroicon-o-cube', 'color' => 'primary']], $registry->resourceTypes());
         $this->assertCount(1, $registry->resourceFilters());
         $this->assertCount(1, $registry->clientSources());

@@ -11,7 +11,8 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
+use IacMan\Support\IntegrationRegistry;
+use IacMan\Support\PanelResources;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -21,17 +22,30 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Filament calls this lazily, once every provider has registered, and the registry boots
+     * the active integrations on first use: the plugins and replaced resources of an
+     * integration are known by the time the panel is built.
+     */
     public function panel(Panel $panel): Panel
     {
+        $registry = $this->app->make(IntegrationRegistry::class);
+
         return $panel
             ->default()
             ->id('admin')
             ->path('admin')
             ->login()
+            ->brandName('IaCMan')
+            ->brandLogo(asset('logo.svg'))
+            ->brandLogoHeight('2rem')
+            ->favicon(asset('logo.svg'))
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Indigo,
             ])
-            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
+            ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
+            ->resources(PanelResources::apply($this->kernelResources(), $registry->replacements()))
+            ->plugins($registry->plugins())
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
@@ -39,7 +53,6 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
-                FilamentInfoWidget::class,
             ])
             ->middleware([
                 DisableBladeIconComponents::class,
@@ -55,5 +68,11 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /** @return list<class-string<\Filament\Resources\Resource>> */
+    protected function kernelResources(): array
+    {
+        return PanelResources::discover(app_path('Filament/Resources'), 'App\Filament\Resources');
     }
 }
