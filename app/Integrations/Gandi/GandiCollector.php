@@ -45,55 +45,52 @@ final class GandiCollector implements Collector
     public function discover(): array
     {
         return [
-            ...array_map(fn (array $item) => $this->domain($item), $this->all('/domain/domains', 'fqdn')),
-            ...$this->certificates($this->all('/certificate/issued-certs', 'cn')),
+            ...array_map(fn (array $item) => $this->domain($item), $this->all('/domain/domains', 'fqdn', 'fqdn')),
+            ...$this->certificates($this->all('/certificate/issued-certs', 'cn', 'id')),
         ];
     }
 
     /**
-     * One list, all its pages. The answer is a bare array and the total comes in the Total-Count
-     * header: fewer items than announced, or more, fails the pass (something added or removed
-     * between two pages would also land here: the next pass is clean).
+     * One list, all its pages. The answer is a bare array, and a page past the last one is
+     * documented to be empty: that empty page is what ends the loop. The Total-Count header is
+     * not compared with what was read, because the documentation does not say whether a
+     * `sharing_id` filter changes it. A pagination that ignores `page` (the same items again and
+     * again) fails on the first duplicate.
      *
      * @param  string  $identity  the field every item must have
+     * @param  string  $unique  the field that never repeats in a list
      * @return list<array<string, mixed>>
      */
-    private function all(string $path, string $identity): array
+    private function all(string $path, string $identity, string $unique): array
     {
         $items = [];
-        $total = null;
+        $seen = [];
 
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
-            $response = $this->request($path, ['page' => $page, 'per_page' => self::PER_PAGE]);
-            $batch = $response->json();
-            $announced = $response->header('Total-Count');
+            $batch = $this->request($path, ['page' => $page, 'per_page' => self::PER_PAGE])->json();
 
-            if (! is_array($batch) || ! array_is_list($batch) || ! ctype_digit($announced)) {
-                throw new \RuntimeException("Gandi {$path}: page {$page} is not a list or has no Total-Count.");
+            if (! is_array($batch) || ! array_is_list($batch)) {
+                throw new \RuntimeException("Gandi {$path}: page {$page} is not a list.");
+            }
+            if ($batch === []) {
+                return $items;
             }
 
             foreach ($batch as $item) {
-                if (! is_array($item) || ! isset($item[$identity]) || ! is_string($item[$identity]) || $item[$identity] === '') {
-                    throw new \RuntimeException("Gandi {$path}: an item of page {$page} has no {$identity}.");
+                foreach ([$identity, $unique] as $field) {
+                    if (! is_array($item) || ! isset($item[$field]) || ! is_string($item[$field]) || $item[$field] === '') {
+                        throw new \RuntimeException("Gandi {$path}: an item of page {$page} has no {$field}.");
+                    }
                 }
+                if (isset($seen[$item[$unique]])) {
+                    throw new \RuntimeException("Gandi {$path}: page {$page} repeats an item, the pagination does not advance.");
+                }
+                $seen[$item[$unique]] = true;
                 $items[] = $item;
             }
-
-            $total = (int) $announced;
-
-            if (count($items) >= $total) {
-                break;
-            }
-            if ($batch === []) {
-                throw new \RuntimeException("Gandi {$path}: page {$page} is empty, ".count($items)." items read, the API announces {$total}.");
-            }
         }
 
-        if ($total === null || count($items) !== $total) {
-            throw new \RuntimeException("Gandi {$path}: ".count($items).' items read, the API announces '.json_encode($total).'.');
-        }
-
-        return $items;
+        throw new \RuntimeException("Gandi {$path}: more than ".self::MAX_PAGES.' pages, the pagination does not end.');
     }
 
     /** @param  array<string, mixed>  $query */

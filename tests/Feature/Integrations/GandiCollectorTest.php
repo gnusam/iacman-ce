@@ -139,8 +139,8 @@ class GandiCollectorTest extends TestCase
     public function test_a_certificate_package_falls_back_to_the_type_label_then_to_a_plain_string(): void
     {
         $this->fakeApi(['/v5/certificate/issued-certs' => [
-            $this->certificate(['cn' => 'a.example.com', 'package' => ['type_label' => 'Basic']]),
-            $this->certificate(['cn' => 'b.example.com', 'package' => 'legacy']),
+            $this->certificate(['id' => 'cert-a', 'cn' => 'a.example.com', 'package' => ['type_label' => 'Basic']]),
+            $this->certificate(['id' => 'cert-b', 'cn' => 'b.example.com', 'package' => 'legacy']),
         ]]);
 
         $this->assertSame('Basic', $this->resource('cert:a.example.com')->specs['package']);
@@ -193,6 +193,7 @@ class GandiCollectorTest extends TestCase
     public static function failures(): array
     {
         $domain = '{"fqdn":"a.example.com"}';
+        $fullPage = '['.implode(',', array_map(fn (int $number) => '{"fqdn":"d'.$number.'.example.com"}', range(1, 100))).']';
         $counted = fn (string $body, string $count) => self::answer(200, $body, ['Total-Count' => $count]);
 
         return [
@@ -200,15 +201,14 @@ class GandiCollectorTest extends TestCase
             'server error on the domains' => [['/v5/domain/domains' => self::answer(500, 'boom')], RequestException::class],
             'certificate scope not granted' => [['/v5/certificate/issued-certs' => self::answer(403, '{"message":"forbidden"}')], RequestException::class],
             'rate limited on the certificates' => [['/v5/certificate/issued-certs' => self::answer(429, '{"message":"slow down"}')], RequestException::class],
-            'error on the second page' => [['/v5/domain/domains' => [$counted('['.implode(',', array_fill(0, 100, $domain)).']', '101'), self::answer(502, 'boom')]], RequestException::class],
+            'error on the second page' => [['/v5/domain/domains' => [$counted($fullPage, '101'), self::answer(502, 'boom')]], RequestException::class],
             'answer that is not JSON' => [['/v5/domain/domains' => $counted('<html>maintenance</html>', '1')], \RuntimeException::class],
             'answer that is an object' => [['/v5/domain/domains' => $counted('{"fqdn":"a.example.com"}', '1')], \RuntimeException::class],
-            'Total-Count missing' => [['/v5/domain/domains' => self::answer(200, "[{$domain}]")], \RuntimeException::class],
-            'Total-Count that is not a number' => [['/v5/domain/domains' => $counted("[{$domain}]", 'many')], \RuntimeException::class],
             'item without a fqdn' => [['/v5/domain/domains' => $counted('[{"id":"x"}]', '1')], \RuntimeException::class],
             'certificate without a common name' => [['/v5/certificate/issued-certs' => $counted('[{"id":"x"}]', '1')], \RuntimeException::class],
-            'empty page before the announced total' => [['/v5/domain/domains' => $counted('[]', '3')], \RuntimeException::class],
-            'more items than announced' => [['/v5/domain/domains' => $counted("[{$domain},{$domain}]", '1')], \RuntimeException::class],
+            'certificate without an id' => [['/v5/certificate/issued-certs' => $counted('[{"cn":"a.example.com"}]', '1')], \RuntimeException::class],
+            'the same domain twice in a list' => [['/v5/domain/domains' => $counted("[{$domain},{$domain}]", '2')], \RuntimeException::class],
+            'pagination that ignores the page' => [['/v5/domain/domains' => $counted($fullPage, '100')], \RuntimeException::class],
         ];
     }
 
