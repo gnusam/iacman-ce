@@ -1,13 +1,20 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "iacman/iacman-ce",
+    "name": "gnusam/iacman-ce",
     "type": "project",
-    "description": "IaCMan Community Edition: a multi-provider infrastructure inventory and cost tracker.",
+    "description": "IaCMan Community Edition: a self-hosted, multi-provider infrastructure inventory and cost tracker.",
     "keywords": [
         "laravel",
         "filament",
         "infrastructure",
-        "inventory"
+        "inventory",
+        "cost",
+        "hetzner",
+        "ovh",
+        "gandi",
+        "contabo",
+        "dokploy",
+        "self-hosted"
     ],
     "license": "MIT",
     "require": {
