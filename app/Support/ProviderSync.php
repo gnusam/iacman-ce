@@ -131,6 +131,7 @@ final class ProviderSync
 
         // The object may have been built without fromArray(): redact again before the database.
         $attributes['raw'] = RawRedactor::redact($attributes['raw'] ?? []);
+        $attributes['specs'] = RawRedactor::redact($attributes['specs'] ?? []);
 
         // The column is not nullable and defaults to EUR: no currency from the API means "keep".
         if ($attributes['currency'] === null) {

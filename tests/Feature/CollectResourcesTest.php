@@ -374,6 +374,35 @@ class CollectResourcesTest extends TestCase
         $this->assertArrayNotHasKey('api_token', $raw['protection']);
     }
 
+    public function test_no_secret_reaches_the_database_through_specs(): void
+    {
+        $this->configure(['FAKECLOUD_TOKEN' => self::CANARY]);
+        $specs = [
+            'cores' => 4,
+            'region' => 'r1',
+            'root_password' => self::CANARY,
+            'nested' => ['env' => ['DB_PASSWORD' => self::CANARY], 'ram_gb' => 8],
+            'settings' => [['key' => 'DB_PASSWORD', 'value' => self::CANARY]],
+        ];
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = fn () => [
+            $this->discovered('via-from-array', ['specs' => $specs]),
+            new DiscoveredResource('via-constructor', 'cloud_server', 'direct.example.com', specs: $specs),
+        ];
+
+        $this->collect($status);
+
+        $this->assertSame(0, $status);
+        $this->assertStringNotContainsString(self::CANARY, json_encode(DB::table('resources')->get()));
+
+        foreach (['via-from-array', 'via-constructor'] as $externalId) {
+            $stored = Resource::where('external_id', $externalId)->firstOrFail()->specs;
+            $this->assertSame(4, $stored['cores'], 'harmless data is kept');
+            $this->assertSame(8, $stored['nested']['ram_gb']);
+            $this->assertArrayNotHasKey('root_password', $stored);
+            $this->assertArrayNotHasKey('env', $stored['nested']);
+        }
+    }
+
     public function test_an_oversized_raw_is_truncated_before_the_database(): void
     {
         $this->configure(['FAKECLOUD_TOKEN' => 'a-token']);

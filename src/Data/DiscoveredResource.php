@@ -13,8 +13,8 @@ final readonly class DiscoveredResource
     ];
 
     /**
-     * @param  array<string, mixed>  $specs
-     * @param  array<string, mixed>  $raw  provider payload; build through fromArray() so it goes through RawRedactor
+     * @param  array<string, mixed>  $specs  build through fromArray() so it goes through RawRedactor
+     * @param  array<string, mixed>  $raw  fields picked from the provider payload; build through fromArray() so it goes through RawRedactor
      */
     public function __construct(
         public string $externalId,
@@ -32,7 +32,7 @@ final readonly class DiscoveredResource
     ) {}
 
     /**
-     * Builds a resource from the snake_case array contract; `raw` goes through RawRedactor.
+     * Builds a resource from the snake_case array contract; `specs` and `raw` go through RawRedactor.
      *
      * @param  array<string, mixed>  $item
      *
@@ -59,7 +59,7 @@ final readonly class DiscoveredResource
             region: $item['region'] ?? null,
             ipv4: $item['ipv4'] ?? null,
             ipv6: $item['ipv6'] ?? null,
-            specs: $item['specs'] ?? [],
+            specs: RawRedactor::redact($item['specs'] ?? []),
             monthlyCost: isset($item['monthly_cost']) ? (float) $item['monthly_cost'] : null,
             currency: $item['currency'] ?? null,
             costSource: $item['cost_source'] ?? null,
