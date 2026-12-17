@@ -185,9 +185,15 @@ class HetznerRobotCollectorTest extends TestCase
     {
         $this->fakeApi($routes);
 
-        $this->expectException(\Throwable::class);
+        try {
+            $this->discover();
+        } catch (\Throwable $error) {
+            $this->assertStringNotContainsString('Unrouted request', $error->getMessage(), 'the test failed for another reason than the one it names');
 
-        $this->discover();
+            return;
+        }
+
+        $this->fail('No exception: a partial list was returned.');
     }
 
     public function test_an_http_error_is_a_request_exception_that_does_not_quote_the_password(): void
@@ -331,7 +337,7 @@ class HetznerRobotCollectorTest extends TestCase
         ];
 
         Http::fake(function (Request $request) use ($routes) {
-            $answer = $routes[parse_url($request->url(), PHP_URL_PATH)] ?? throw new \LogicException("Unexpected request to {$request->url()}");
+            $answer = $routes[parse_url($request->url(), PHP_URL_PATH)] ?? throw new \UnexpectedValueException("Unrouted request to {$request->url()}");
 
             return $answer instanceof GuzzleResponse ? Create::promiseFor($answer) : Http::response($answer);
         });
