@@ -27,11 +27,11 @@ return [
             'included' => 'Inclus dans un autre coût',
             'client' => 'Payé par un client',
         ],
-        'not_billed' => 'Sans tarif chez ce fournisseur',
+        'not_billed' => 'Non facturé par ce fournisseur',
         'unknown' => 'Coût inconnu',
         'source' => [
             'manual' => 'Saisi à la main',
-            'invoice' => 'Justificatif',
+            'invoice' => 'Facture',
             'hetzner_api' => 'API du fournisseur',
         ],
     ],
@@ -65,7 +65,7 @@ return [
         'raw' => 'Données du fournisseur',
     ],
     'help' => [
-        'cost' => 'Un coût saisi ici est conservé : une collecte qui ne rapporte aucun prix ne l\'efface jamais. Vider le montant laisse le fournisseur en indiquer un de nouveau.',
+        'cost' => 'Un coût saisi ici est conservé : une collecte qui ne rapporte aucun prix ne l\'efface jamais. Vider le montant laisse le fournisseur en donner un de nouveau.',
         'exemption' => 'Dit pourquoi une ressource n\'a pas de coût, pour qu\'elle ne soit pas comptée parmi les coûts inconnus.',
         'raw' => 'Les données d\'inventaire gardées du fournisseur, en lecture seule. Tout ce qui ressemble à un secret est masqué.',
     ],

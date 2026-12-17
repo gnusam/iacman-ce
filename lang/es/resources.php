@@ -27,11 +27,11 @@ return [
             'included' => 'Incluido en otro coste',
             'client' => 'Pagado por un cliente',
         ],
-        'not_billed' => 'Sin tarifa en este proveedor',
+        'not_billed' => 'No facturado por este proveedor',
         'unknown' => 'Coste desconocido',
         'source' => [
             'manual' => 'Escrito a mano',
-            'invoice' => 'Justificante',
+            'invoice' => 'Factura',
             'hetzner_api' => 'API del proveedor',
         ],
     ],
