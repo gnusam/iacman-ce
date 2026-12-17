@@ -9,19 +9,27 @@ namespace IacMan\Data;
 final readonly class InstanceConfig
 {
     /**
+     * Wrapped because __debugInfo() only covers print_r() and var_dump(): var_export(), an
+     * array cast and dd() read the private properties directly.
+     */
+    private \SensitiveParameterValue $values;
+
+    /**
      * @param  array<string, ?string>  $values  field name => value
      * @param  list<string>  $secretFields  names of the fields to mask
      */
     public function __construct(
         public string $integration,
         public string $name,
-        private array $values,
+        #[\SensitiveParameter] array $values,
         private array $secretFields,
-    ) {}
+    ) {
+        $this->values = new \SensitiveParameterValue($values);
+    }
 
     public function get(string $field): ?string
     {
-        $value = $this->values[$field] ?? null;
+        $value = $this->values->getValue()[$field] ?? null;
 
         return $value === '' ? null : $value;
     }
@@ -49,8 +57,13 @@ final readonly class InstanceConfig
     public function __debugInfo(): array
     {
         $values = [];
-        foreach ($this->values as $field => $value) {
-            $values[$field] = in_array($field, $this->secretFields, true) && $value !== null && $value !== '' ? '***' : $value;
+        foreach ($this->values->getValue() as $field => $value) {
+            $values[$field] = match (true) {
+                $value === null || $value === '' => $value,
+                in_array($field, $this->secretFields, true) => '***',
+                // A field that is not secret may still carry credentials (user:pass@proxy).
+                default => preg_replace('~(?<=://)[^/\s]+@|[^/\s:]+:[^/\s]+@~', '***@', $value),
+            };
         }
 
         return ['integration' => $this->integration, 'name' => $this->name, 'values' => $values];
