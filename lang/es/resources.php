@@ -70,6 +70,7 @@ return [
         'raw' => 'Los datos de inventario guardados del proveedor, de solo lectura. Todo lo que parezca un secreto se enmascara.',
     ],
     'filters' => [
+        'active' => 'Activo',
         'cost_unknown' => 'Coste desconocido',
         'decommissioned' => 'Dada de baja',
     ],

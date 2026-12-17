@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Provider;
 use App\Models\Resource;
+use App\Support\CostFigures;
 use App\Support\InventoryLock;
 use App\Support\ProviderSync;
 use Illuminate\Console\Command;
@@ -144,11 +145,16 @@ class ReconcileGone extends Command
         }
 
         // Checked again by the database: a resource seen since it was read is not gone.
-        return $provider->resources()
+        $decommissioned = $provider->resources()
             ->whereKey($gone->pluck('id')->all())
             ->whereNull('decommissioned_at')
             ->where('last_seen_at', '<', $provider->last_collected_at->copy()->subMinutes(self::MARGIN_MINUTES))
             ->update(['decommissioned_at' => DB::raw('last_seen_at')]);
+
+        // A query update skips the model events that drop the dashboard figures.
+        CostFigures::forget();
+
+        return $decommissioned;
     }
 
     /**

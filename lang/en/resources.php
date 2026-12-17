@@ -70,6 +70,7 @@ return [
         'raw' => 'The inventory data kept from the provider, read-only. Anything that looks like a secret is masked.',
     ],
     'filters' => [
+        'active' => 'Active',
         'cost_unknown' => 'Cost unknown',
         'decommissioned' => 'Decommissioned',
     ],

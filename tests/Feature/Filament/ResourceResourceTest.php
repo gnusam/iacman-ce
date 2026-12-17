@@ -144,6 +144,17 @@ class ResourceResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$active]);
     }
 
+    public function test_the_active_filter_leaves_out_the_decommissioned_resources(): void
+    {
+        $active = Resource::factory()->create();
+        $gone = Resource::factory()->decommissioned()->create();
+
+        Livewire::test(ListResources::class)
+            ->filterTable('active')
+            ->assertCanSeeTableRecords([$active])
+            ->assertCanNotSeeTableRecords([$gone]);
+    }
+
     public function test_the_table_is_searchable_by_name_identifier_and_ip(): void
     {
         $byName = Resource::factory()->create(['name' => 'needle-name.example.com', 'external_id' => 'a-1', 'ipv4' => '192.0.2.10']);

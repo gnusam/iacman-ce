@@ -112,6 +112,11 @@ class ResourcesTable
                     ->label(__('resources.filters.cost_unknown'))
                     ->toggle()
                     ->query(fn (Builder $query): Builder => CostState::unknown($query)),
+                // What the dashboard counts: the figures it shows are those of the active resources.
+                Filter::make('active')
+                    ->label(__('resources.filters.active'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereNull('decommissioned_at')),
                 Filter::make('decommissioned')
                     ->label(__('resources.filters.decommissioned'))
                     ->toggle()
