@@ -30,6 +30,9 @@ ALLOWED_NETWORKS = [ipaddress.ip_network(n) for n in (
 )]
 SKIPPED_PATH = re.compile(r'(^|/)(vendor|node_modules)/|(^|/)(composer\.lock|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$')
 ACCENTS_ALLOWED_PATH = re.compile(r'^(lang/(fr|es)|docs)/')
+# The one place outside lang/fr and lang/es that may spell the other languages by their own
+# names (the language menu): this file, these words, nothing else.
+ACCENT_EXCEPTIONS = {'lang/en/core.php': ('Fran\u00e7ais', 'Espa\u00f1ol')}
 
 ACCENT = re.compile('[\u00c0-\u024f]')
 IPV4 = re.compile(r'(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\d)(?!\.\d)')
@@ -97,7 +100,10 @@ def check_record(location: str, path: str, text: str, allowed: tuple[list[re.Pat
     hosts, emails = allowed
     findings: list[Finding] = []
 
-    if ACCENT.search(text) and not ACCENTS_ALLOWED_PATH.search(path):
+    accented = text
+    for word in ACCENT_EXCEPTIONS.get(path, ()):
+        accented = accented.replace(word, '')
+    if ACCENT.search(accented) and not ACCENTS_ALLOWED_PATH.search(path):
         findings.append(('accent', location, text.strip()[:80]))
 
     for match in IPV4.finditer(text):
@@ -197,6 +203,20 @@ def self_test() -> int:
         ok = expected in kinds
         failed += not ok
         print(f'self-test {expected}: ' + ('blocked' if ok else f'NOT blocked (kinds seen: {sorted(kinds) or "none"})'))
+
+    # The accent exception is narrow: its words in its file pass, anything else still fails.
+    allowed = allowlist()
+    word = ACCENT_EXCEPTIONS['lang/en/core.php'][0]
+    exception_cases = {
+        'exception words in their file': ('lang/en/core.php', f"'fr' => '{word}',", False),
+        'other accented word in that file': ('lang/en/core.php', 'caf\u00e9', True),
+        'exception word in another file': ('lang/en/other.php', word, True),
+    }
+    for label, (path, text, must_fail) in exception_cases.items():
+        blocked = any(kind == 'accent' for kind, _, _ in check_record('self-test', path, text, allowed))
+        ok = blocked == must_fail
+        failed += not ok
+        print(f'self-test accent exception, {label}: ' + ('ok' if ok else 'WRONG'))
 
     after = scan()
     if after:

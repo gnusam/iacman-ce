@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\SetLocale;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
@@ -45,6 +46,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Indigo,
             ])
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
             ->userMenuItems($this->localeMenuItems())
             ->resources(PanelResources::apply($this->kernelResources(), $registry->replacements()))

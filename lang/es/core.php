@@ -1,9 +1,10 @@
 <?php
 
+// Cada idioma lleva su propio nombre, sea cual sea el idioma de la interfaz.
 return [
     'locale' => [
-        'en' => 'Inglés',
-        'fr' => 'Francés',
+        'en' => 'English',
+        'fr' => 'Français',
         'es' => 'Español',
     ],
 ];

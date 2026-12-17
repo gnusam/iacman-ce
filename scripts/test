@@ -14,8 +14,11 @@ if [ -f /.dockerenv ]; then
     exec php artisan test --compact "$@"
 fi
 
+# The container runs as root: a .env created there must belong to the project folder owner.
+own_env='touch .env && chown "$(stat -c %u:%g /app)" .env'
+
 if [ -z "$(docker compose -f compose.dev.yaml ps --status running -q app)" ]; then
     docker compose -f compose.dev.yaml up -d --build --wait app
 fi
 
-exec docker compose -f compose.dev.yaml exec -T app sh -c 'touch .env && exec php artisan test --compact "$@"' sh "$@"
+exec docker compose -f compose.dev.yaml exec -T app sh -c "$own_env"' && exec php artisan test --compact "$@"' sh "$@"
