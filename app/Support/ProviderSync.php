@@ -37,27 +37,49 @@ final class ProviderSync
     {
         $targets = [];
 
+        foreach ($this->configured() as ['integration' => $integration, 'instance' => $instance]) {
+            $provider = Provider::firstOrCreate(['key' => $instance->providerKey()], [
+                'kind' => $integration->key(),
+                'label' => $instance->name === 'default' ? $integration->label() : "{$integration->label()} ({$instance->name})",
+                'account' => $integration->envPrefix(),
+                'billable' => $integration->billable(),
+                'enabled' => true,
+                // Names the instance only: this column is displayed and must never hold a secret.
+                'config' => ['instance' => $instance->name],
+            ]);
+
+            $targets[] = ['provider' => $provider, 'integration' => $integration, 'instance' => $instance];
+        }
+
+        return $targets;
+    }
+
+    /**
+     * The keys of the providers whose instance is in the environment. Creates nothing.
+     *
+     * @return list<string>
+     */
+    public function configuredKeys(): array
+    {
+        return array_map(fn (array $target) => $target['instance']->providerKey(), $this->configured());
+    }
+
+    /** @return list<array{integration: CollectorIntegration, instance: InstanceConfig}> */
+    private function configured(): array
+    {
+        $configured = [];
+
         foreach ($this->registry->active() as $integration) {
             if (! $integration instanceof CollectorIntegration) {
                 continue;
             }
 
             foreach ($this->resolver->resolve($integration) as $instance) {
-                $provider = Provider::firstOrCreate(['key' => $instance->providerKey()], [
-                    'kind' => $integration->key(),
-                    'label' => $instance->name === 'default' ? $integration->label() : "{$integration->label()} ({$instance->name})",
-                    'account' => $integration->envPrefix(),
-                    'billable' => $integration->billable(),
-                    'enabled' => true,
-                    // Names the instance only: this column is displayed and must never hold a secret.
-                    'config' => ['instance' => $instance->name],
-                ]);
-
-                $targets[] = ['provider' => $provider, 'integration' => $integration, 'instance' => $instance];
+                $configured[] = ['integration' => $integration, 'instance' => $instance];
             }
         }
 
-        return $targets;
+        return $configured;
     }
 
     /**

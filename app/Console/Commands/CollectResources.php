@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Provider;
+use App\Support\InventoryLock;
 use App\Support\ProviderSync;
 use IacMan\Contracts\CollectorIntegration;
 use IacMan\Data\DiscoveredResource;
@@ -17,11 +18,28 @@ use Illuminate\Console\Command;
  */
 class CollectResources extends Command
 {
-    protected $signature = 'iacman:collect {provider? : Key of one provider (default: every enabled one)}';
+    protected $signature = 'iacman:collect
+        {provider? : Key of one provider (default: every enabled one)}
+        {--wait=60 : Seconds to wait for another run that writes the inventory}';
 
     protected $description = 'Discover the resources of the configured providers and refresh the inventory';
 
-    public function handle(IntegrationRegistry $registry, ProviderSync $sync): int
+    public function handle(IntegrationRegistry $registry, ProviderSync $sync, InventoryLock $lock): int
+    {
+        if (! $lock->acquire((int) $this->option('wait'))) {
+            $this->error(__('collect.busy'));
+
+            return self::FAILURE;
+        }
+
+        try {
+            return $this->collect($registry, $sync);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function collect(IntegrationRegistry $registry, ProviderSync $sync): int
     {
         $targets = $sync->sync();
 
