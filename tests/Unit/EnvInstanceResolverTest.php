@@ -416,13 +416,21 @@ class EnvInstanceResolverTest extends TestCase
         return $path;
     }
 
-    /** An exception whose trace carries the constructor arguments of a failed instance. */
+    /**
+     * An exception whose trace carries the constructor arguments of a failed instance. The
+     * image sets zend.exception_ignore_args=On; it is switched off here to prove that
+     * InstanceConfig does not depend on that safeguard.
+     */
     private function failure(InstanceConfig $instance): \Throwable
     {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
         try {
             new InstanceConfig('acme_cloud', 'default', [$instance->get('TOKEN')], new \stdClass);
         } catch (\TypeError $e) {
             return $e;
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
         }
     }
 
