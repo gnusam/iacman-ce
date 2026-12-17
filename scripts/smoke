@@ -76,6 +76,7 @@ docker build --network host --target production --tag "$image" "$root"
 compose up --detach --wait --no-build
 
 check "/up answers with the application banner" body_has "http://127.0.0.1:$port/up" 'Application up'
+check "/ redirects to the admin panel" bash -c "[ \"\$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:$port/)\" = '302 http://127.0.0.1:$port/admin' ]"
 check "/admin/login answers with the login form" body_has "http://127.0.0.1:$port/admin/login" 'sign in'
 check "no migration is pending" no_pending_migration
 check "no config cache on disk" compose exec -T app test ! -e bootstrap/cache/config.php

@@ -1,12 +1,16 @@
 #!/bin/sh
 # Runs the test suite inside the dev compose app container (project iacman-ce).
 # Never run PHP, composer or node on the host. Usage: scripts/test [phpunit arguments]
+#
+# `artisan test` warns when there is no .env file; an empty one is enough, every value
+# comes from the container environment (ignored by git).
 set -e
 
 cd "$(dirname "$0")/.."
 
 # Already inside a container (or in CI): run directly.
 if [ -f /.dockerenv ]; then
+    touch .env
     exec php artisan test --compact "$@"
 fi
 
@@ -14,4 +18,4 @@ if [ -z "$(docker compose -f compose.dev.yaml ps --status running -q app)" ]; th
     docker compose -f compose.dev.yaml up -d --build --wait app
 fi
 
-exec docker compose -f compose.dev.yaml exec -T app php artisan test --compact "$@"
+exec docker compose -f compose.dev.yaml exec -T app sh -c 'touch .env && exec php artisan test --compact "$@"' sh "$@"
