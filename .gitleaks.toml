@@ -1,0 +1,12 @@
+title = "IaCMan CE gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Dependency lock files and vendored code carry hashes, not secrets"
+paths = [
+    '''(^|/)composer\.lock$''',
+    '''(^|/)package-lock\.json$''',
+    '''(^|/)vendor/''',
+]

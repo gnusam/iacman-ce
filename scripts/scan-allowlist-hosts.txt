@@ -1,0 +1,39 @@
+# Hosts that may appear in a URL anywhere in the tree or the history, one pattern per
+# line. `*` matches any run of characters. Anything else fails scripts/scan-public.
+
+# Reserved and local names.
+localhost
+example.*
+*.example.*
+
+# Code hosting and image registry.
+github.com
+ghcr.io
+
+# Documentation, schema and badge hosts of the Laravel skeleton (README, welcome view,
+# config comments, composer.json and package.json schemas).
+laravel.com
+*.laravel.com
+laracasts.com
+packagist.org
+getcomposer.org
+opensource.org
+tailwindcss.com
+developer.mozilla.org
+www.schemastore.org
+www.w3.org
+img.shields.io
+raw.githubusercontent.com
+sqs.*.amazonaws.com
+
+# One e-mail address of the Laravel skeleton README, kept by the first commit.
+email: taylor@laravel.com
+
+# Provider APIs of the shipped integrations.
+api.hetzner.cloud
+robot-ws.your-server.de
+api.ovh.com
+*.api.ovh.com
+api.gandi.net
+api.contabo.com
+auth.contabo.com
