@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Provider;
 use App\Models\Resource;
+use App\Models\Server;
 use IacMan\Data\DiscoveredResource;
 use IacMan\Support\IntegrationRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -323,6 +324,66 @@ class CollectResourcesTest extends TestCase
         $this->collect();
 
         $this->assertNull(Resource::where('external_id', 'back')->firstOrFail()->decommissioned_at);
+    }
+
+    public function test_a_named_server_is_resolved_by_exact_name_and_never_created(): void
+    {
+        $this->configure(['FAKECLOUD_TOKEN' => 'a-token']);
+        $web = Server::factory()->create(['name' => 'web-1']);
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = fn () => [
+            $this->discovered('known', ['hosted_on_server' => 'web-1']),
+            $this->discovered('unknown', ['hosted_on_server' => 'db-9']),
+            $this->discovered('other-case', ['hosted_on_server' => 'WEB-1']),
+            $this->discovered('unnamed'),
+            new DiscoveredResource('direct', 'hosted_app', 'direct.example.com', hostedOnServer: 'web-1'),
+        ];
+
+        $this->collect();
+
+        $this->assertSame($web->id, Resource::where('external_id', 'known')->firstOrFail()->hosted_on_server_id);
+        $this->assertSame($web->id, Resource::where('external_id', 'direct')->firstOrFail()->hosted_on_server_id);
+        $this->assertNull(Resource::where('external_id', 'unknown')->firstOrFail()->hosted_on_server_id);
+        $this->assertNull(Resource::where('external_id', 'other-case')->firstOrFail()->hosted_on_server_id);
+        $this->assertNull(Resource::where('external_id', 'unnamed')->firstOrFail()->hosted_on_server_id);
+        $this->assertSame(['web-1'], Server::pluck('name')->all(), 'no server is created from a name');
+    }
+
+    public function test_the_link_to_the_server_follows_every_pass(): void
+    {
+        $this->configure(['FAKECLOUD_TOKEN' => 'a-token']);
+        $first = Server::factory()->create(['name' => 'web-1']);
+        $second = Server::factory()->create(['name' => 'web-2']);
+        $behaviour = fn (?string $name) => fn () => [$this->discovered('app', ['hosted_on_server' => $name])];
+
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = $behaviour('web-1');
+        $this->collect();
+        $this->assertSame($first->id, Resource::where('external_id', 'app')->firstOrFail()->hosted_on_server_id);
+
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = $behaviour('web-2');
+        $this->collect();
+        $this->assertSame($second->id, Resource::where('external_id', 'app')->firstOrFail()->hosted_on_server_id, 'moved');
+
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = $behaviour('retired');
+        $this->collect();
+        $this->assertNull(Resource::where('external_id', 'app')->firstOrFail()->hosted_on_server_id, 'the name is no longer known');
+
+        // A server typed in after the first passes is picked up by the next one.
+        $late = Server::factory()->create(['name' => 'retired']);
+        $this->collect();
+        $this->assertSame($late->id, Resource::where('external_id', 'app')->firstOrFail()->hosted_on_server_id);
+    }
+
+    public function test_a_collector_that_names_no_server_leaves_a_link_set_by_hand(): void
+    {
+        $this->configure(['FAKECLOUD_TOKEN' => 'a-token']);
+        $server = Server::factory()->create();
+        $provider = $this->providerAfterFirstPass();
+        Resource::factory()->for($provider)->create(['external_id' => 'manual-link', 'hosted_on_server_id' => $server->id]);
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = fn () => [$this->discovered('manual-link')];
+
+        $this->collect();
+
+        $this->assertSame($server->id, Resource::where('external_id', 'manual-link')->firstOrFail()->hosted_on_server_id);
     }
 
     public function test_no_secret_reaches_the_database_through_raw(): void

@@ -9,12 +9,13 @@ final readonly class DiscoveredResource
     /** Keys accepted by fromArray(), in the order of the constructor. */
     private const KEYS = [
         'external_id', 'type', 'name', 'status', 'region', 'ipv4', 'ipv6',
-        'specs', 'monthly_cost', 'currency', 'cost_source', 'raw',
+        'specs', 'monthly_cost', 'currency', 'cost_source', 'raw', 'hosted_on_server',
     ];
 
     /**
      * @param  array<string, mixed>  $specs  build through fromArray() so it goes through RawRedactor
      * @param  array<string, mixed>  $raw  fields picked from the provider payload; build through fromArray() so it goes through RawRedactor
+     * @param  ?string  $hostedOnServer  name of the logical server that runs it; the sync looks it up by exact name and never creates a server
      */
     public function __construct(
         public string $externalId,
@@ -29,6 +30,7 @@ final readonly class DiscoveredResource
         public ?string $currency = null,
         public ?string $costSource = null,
         public array $raw = [],
+        public ?string $hostedOnServer = null,
     ) {}
 
     /**
@@ -64,11 +66,13 @@ final readonly class DiscoveredResource
             currency: $item['currency'] ?? null,
             costSource: $item['cost_source'] ?? null,
             raw: RawRedactor::redact($item['raw'] ?? []),
+            hostedOnServer: ($item['hosted_on_server'] ?? null) === '' ? null : ($item['hosted_on_server'] ?? null),
         );
     }
 
     /**
-     * snake_case attributes for Resource::fill().
+     * snake_case attributes for Resource::fill(). `hostedOnServer` is not one of them: it is a
+     * name, which the sync turns into `hosted_on_server_id`.
      *
      * @return array<string, mixed>
      */

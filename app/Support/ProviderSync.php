@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Provider;
 use App\Models\Resource;
+use App\Models\Server;
 use IacMan\Contracts\CollectorIntegration;
 use IacMan\Data\DiscoveredResource;
 use IacMan\Data\InstanceConfig;
@@ -96,8 +97,10 @@ final class ProviderSync
         DB::beginTransaction();
 
         try {
+            $servers = $this->serversNamed($resources);
+
             foreach ($resources as $discovered) {
-                $this->store($provider, $discovered, $now);
+                $this->store($provider, $discovered, $now, $servers);
             }
 
             $provider->last_collected_at = $now;
@@ -115,7 +118,26 @@ final class ProviderSync
         return count($resources);
     }
 
-    private function store(Provider $provider, DiscoveredResource $discovered, \DateTimeInterface $now): void
+    /**
+     * The ids of the logical servers the resources say they run on, by exact name. A server is
+     * never created here: a name nobody typed in is simply not in the map.
+     *
+     * @param  list<DiscoveredResource>  $resources
+     * @return array<string, int>
+     */
+    private function serversNamed(array $resources): array
+    {
+        $names = array_values(array_unique(array_filter(array_map(fn (DiscoveredResource $discovered) => $discovered->hostedOnServer, $resources))));
+
+        if ($names === []) {
+            return [];
+        }
+
+        return Server::whereIn('name', $names)->pluck('id', 'name')->all();
+    }
+
+    /** @param  array<string, int>  $servers  id by name, from serversNamed() */
+    private function store(Provider $provider, DiscoveredResource $discovered, \DateTimeInterface $now, array $servers): void
     {
         $resource = Resource::firstOrNew([
             'provider_id' => $provider->id,
@@ -142,6 +164,13 @@ final class ProviderSync
         // know prices must neither null it nor claim it as its own.
         if ($attributes['monthly_cost'] === null && $resource->cost_source !== null) {
             unset($attributes['monthly_cost'], $attributes['cost_source']);
+        }
+
+        // A collector that names a server states where the resource runs, so the link follows it on
+        // every pass, and goes back to null when the name is no longer known. One that names none
+        // says nothing: a link set by hand stays.
+        if ($discovered->hostedOnServer !== null) {
+            $attributes['hosted_on_server_id'] = $servers[$discovered->hostedOnServer] ?? null;
         }
 
         $resource->fill($attributes);

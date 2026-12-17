@@ -114,7 +114,7 @@ class ContractTest extends TestCase
                 '__serialize(): array',
             ]],
             'DiscoveredResource' => [DiscoveredResource::class, [
-                '__construct(string $externalId, string $type, string $name, ?string $status = null, ?string $region = null, ?string $ipv4 = null, ?string $ipv6 = null, array $specs = [], ?float $monthlyCost = null, ?string $currency = null, ?string $costSource = null, array $raw = [])',
+                '__construct(string $externalId, string $type, string $name, ?string $status = null, ?string $region = null, ?string $ipv4 = null, ?string $ipv6 = null, array $specs = [], ?float $monthlyCost = null, ?string $currency = null, ?string $costSource = null, array $raw = [], ?string $hostedOnServer = null)',
                 'fromArray(array $item): self',
                 'toAttributes(): array',
             ]],
@@ -169,6 +169,21 @@ class ContractTest extends TestCase
             ['external_id', 'type', 'name', 'status', 'region', 'ipv4', 'ipv6', 'specs', 'monthly_cost', 'currency', 'cost_source', 'raw'],
             array_keys($resource->toAttributes()),
         );
+    }
+
+    public function test_the_hosting_server_is_an_optional_name_that_is_not_a_resource_attribute(): void
+    {
+        $item = ['external_id' => 'a', 'type' => 'hosted_app', 'name' => 'b'];
+
+        $this->assertNull(DiscoveredResource::fromArray($item)->hostedOnServer);
+        $this->assertNull(DiscoveredResource::fromArray([...$item, 'hosted_on_server' => null])->hostedOnServer);
+        $this->assertNull(DiscoveredResource::fromArray([...$item, 'hosted_on_server' => ''])->hostedOnServer);
+
+        $resource = DiscoveredResource::fromArray([...$item, 'hosted_on_server' => 'web-1']);
+
+        $this->assertSame('web-1', $resource->hostedOnServer);
+        $this->assertArrayNotHasKey('hosted_on_server', $resource->toAttributes());
+        $this->assertArrayNotHasKey('hosted_on_server_id', $resource->toAttributes());
     }
 
     public function test_from_array_rejects_an_unknown_key(): void
