@@ -31,6 +31,11 @@ class HetznerRobotCollectorTest extends TestCase
 
     private const CANARY = 'canary-secret-value';
 
+    /** The web service user and password of a second account. */
+    private const SECOND_USER = 'robot-second-canary';
+
+    private const SECOND_PASSWORD = 'canary-second-password';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -41,7 +46,10 @@ class HetznerRobotCollectorTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($_SERVER['HETZNER_ROBOT_USER'], $_SERVER['HETZNER_ROBOT_PASSWORD']);
+        unset(
+            $_SERVER['HETZNER_ROBOT_USER'], $_SERVER['HETZNER_ROBOT_PASSWORD'], $_SERVER['HETZNER_ROBOT_INSTANCES'],
+            $_SERVER['HETZNER_ROBOT_SECOND_USER'], $_SERVER['HETZNER_ROBOT_SECOND_PASSWORD'],
+        );
 
         parent::tearDown();
     }
@@ -284,6 +292,75 @@ class HetznerRobotCollectorTest extends TestCase
         $this->fail("No resource {$externalId}.");
     }
 
+    public function test_two_accounts_are_two_providers_and_the_same_server_number_in_both_does_not_collide(): void
+    {
+        $this->configureTwoAccounts();
+        $this->fakeTwoAccounts(secondStatus: 200);
+
+        $this->assertSame(0, $this->collect());
+
+        $first = Provider::where('key', 'hetzner-robot')->firstOrFail();
+        $second = Provider::where('key', 'hetzner-robot-second')->firstOrFail();
+        $this->assertSame(['hetzner_robot', 'hetzner_robot'], [$first->kind, $second->kind]);
+        $this->assertSame(2, Provider::count());
+
+        // Both accounts have a server 1001: one row each, told apart by the provider.
+        $this->assertSame(5, $first->resources()->count());
+        $this->assertSame(1, $second->resources()->count());
+        $this->assertSame('dedi-1', $first->resources()->where('external_id', 'robot:1001')->firstOrFail()->name);
+        $this->assertSame('dedi-b', $second->resources()->where('external_id', 'robot:1001')->firstOrFail()->name);
+
+        // Each instance signed in with its own login.
+        $logins = ['Basic '.base64_encode(self::USER.':'.self::PASSWORD), 'Basic '.base64_encode(self::SECOND_USER.':'.self::SECOND_PASSWORD)];
+        foreach (Http::recorded() as [$request]) {
+            $this->assertContains($request->header('Authorization')[0], $logins);
+        }
+        Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', $logins[1]));
+
+        $stored = json_encode([DB::table('resources')->get(), DB::table('providers')->get()]);
+        $this->assertStringNotContainsString(self::SECOND_PASSWORD, $stored);
+    }
+
+    public function test_an_account_that_fails_does_not_stop_the_other_one(): void
+    {
+        $this->configureTwoAccounts();
+        $this->fakeTwoAccounts(secondStatus: 401);
+
+        $this->assertSame(1, $this->collect());
+
+        $this->assertNotNull(Provider::where('key', 'hetzner-robot')->firstOrFail()->last_collected_at);
+        $this->assertNull(Provider::where('key', 'hetzner-robot-second')->firstOrFail()->last_collected_at);
+        $this->assertSame(0, Resource::where('provider_id', Provider::where('key', 'hetzner-robot-second')->value('id'))->count());
+        $this->assertStringNotContainsString(self::SECOND_PASSWORD, Artisan::output());
+    }
+
+    private function configureTwoAccounts(): void
+    {
+        $this->configure();
+        $_SERVER['HETZNER_ROBOT_INSTANCES'] = 'default,second';
+        $_SERVER['HETZNER_ROBOT_SECOND_USER'] = self::SECOND_USER;
+        $_SERVER['HETZNER_ROBOT_SECOND_PASSWORD'] = self::SECOND_PASSWORD;
+    }
+
+    /** The default account answers as in fakeApi(); the second one has a single server, also numbered 1001. */
+    private function fakeTwoAccounts(int $secondStatus): void
+    {
+        $this->fakeApi(account: function (Request $request) use ($secondStatus) {
+            if (! $request->hasHeader('Authorization', 'Basic '.base64_encode(self::SECOND_USER.':'.self::SECOND_PASSWORD))) {
+                return null;
+            }
+            if ($secondStatus !== 200) {
+                return Http::response(['error' => ['status' => $secondStatus, 'code' => 'UNAUTHORIZED']], $secondStatus);
+            }
+
+            return Http::response(match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/server' => [['server' => ['server_ip' => '192.0.2.150', 'server_number' => 1001, 'server_name' => 'dedi-b', 'product' => 'EX44', 'dc' => 'FSN1-DC2', 'status' => 'ready', 'cancelled' => false]]],
+                '/ip', '/storagebox' => [],
+                default => throw new \LogicException("Unexpected request to {$request->url()}"),
+            });
+        });
+    }
+
     /** @return list<DiscoveredResource> */
     private function discover(): array
     {
@@ -326,8 +403,9 @@ class HetznerRobotCollectorTest extends TestCase
      * answer, a response is returned as it is. The routes not given serve the default account.
      *
      * @param  array<string, mixed>  $routes
+     * @param  (\Closure(Request): mixed)|null  $account  answers first for another account (its own login); null passes to the routes
      */
-    private function fakeApi(array $routes = []): void
+    private function fakeApi(array $routes = [], ?\Closure $account = null): void
     {
         $routes = [
             '/server' => $this->servers(),
@@ -336,7 +414,11 @@ class HetznerRobotCollectorTest extends TestCase
             ...$routes,
         ];
 
-        Http::fake(function (Request $request) use ($routes) {
+        Http::fake(function (Request $request) use ($routes, $account) {
+            if ($account !== null && ($other = $account($request)) !== null) {
+                return $other;
+            }
+
             $answer = $routes[parse_url($request->url(), PHP_URL_PATH)] ?? throw new \UnexpectedValueException("Unrouted request to {$request->url()}");
 
             return $answer instanceof GuzzleResponse ? Create::promiseFor($answer) : Http::response($answer);

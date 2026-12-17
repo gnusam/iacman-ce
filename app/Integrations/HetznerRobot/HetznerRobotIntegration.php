@@ -10,7 +10,8 @@ use IacMan\Data\InstanceConfig;
 
 /**
  * Hetzner Robot, the dedicated servers of one account. Configured by HETZNER_ROBOT_USER and
- * HETZNER_ROBOT_PASSWORD, the web service user created in the Robot console.
+ * HETZNER_ROBOT_PASSWORD, the web service user created in the Robot console; another account is
+ * another instance (HETZNER_ROBOT_INSTANCES=default,second with HETZNER_ROBOT_SECOND_USER).
  */
 final class HetznerRobotIntegration implements CollectorIntegration
 {
@@ -39,7 +40,7 @@ final class HetznerRobotIntegration implements CollectorIntegration
 
     public function multiInstance(): bool
     {
-        return false;
+        return true;
     }
 
     /** The API has no price, but the costs of the servers are typed or read from invoices. */

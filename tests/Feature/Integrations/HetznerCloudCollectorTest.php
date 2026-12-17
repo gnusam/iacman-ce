@@ -29,6 +29,9 @@ class HetznerCloudCollectorTest extends TestCase
 
     private const CANARY = 'canary-secret-value';
 
+    /** The token of a second project: one token only opens one project. */
+    private const SECOND_TOKEN = 'canary-second-token';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,7 +42,7 @@ class HetznerCloudCollectorTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($_SERVER['HCLOUD_TOKEN']);
+        unset($_SERVER['HCLOUD_TOKEN'], $_SERVER['HCLOUD_INSTANCES'], $_SERVER['HCLOUD_SECOND_TOKEN']);
 
         parent::tearDown();
     }
@@ -277,6 +280,79 @@ class HetznerCloudCollectorTest extends TestCase
         $this->assertStringNotContainsString(self::CANARY, json_encode($raw['labels']));
     }
 
+    public function test_two_projects_are_two_providers_and_the_same_id_in_both_does_not_collide(): void
+    {
+        $this->configureTwoProjects();
+        $this->fakeTwoProjects(secondStatus: 200);
+
+        $this->assertSame(0, $this->collect());
+
+        $first = Provider::where('key', 'hetzner-cloud')->firstOrFail();
+        $second = Provider::where('key', 'hetzner-cloud-second')->firstOrFail();
+        $this->assertSame(['hetzner_cloud', 'hetzner_cloud'], [$first->kind, $second->kind]);
+        $this->assertSame(2, Provider::count());
+
+        // Both projects have a server 42: one row each, told apart by the provider.
+        $this->assertSame(6, $first->resources()->count());
+        $this->assertSame(1, $second->resources()->count());
+        $this->assertSame('web-1', $first->resources()->where('external_id', '42')->firstOrFail()->name);
+        $this->assertSame('web-b', $second->resources()->where('external_id', '42')->firstOrFail()->name);
+
+        // Each instance asked with its own token, and none went to the other project.
+        foreach (Http::recorded() as [$request]) {
+            $this->assertContains($request->header('Authorization')[0], ['Bearer '.self::TOKEN, 'Bearer '.self::SECOND_TOKEN]);
+        }
+        Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer '.self::SECOND_TOKEN) && str_ends_with($request->url(), '/v1/pricing'));
+
+        $stored = json_encode([DB::table('resources')->get(), DB::table('providers')->get()]);
+        $this->assertStringNotContainsString(self::SECOND_TOKEN, $stored);
+    }
+
+    public function test_a_project_that_fails_does_not_stop_the_other_one(): void
+    {
+        $this->configureTwoProjects();
+        $this->fakeTwoProjects(secondStatus: 401);
+
+        $this->assertSame(1, $this->collect());
+
+        $this->assertNotNull(Provider::where('key', 'hetzner-cloud')->firstOrFail()->last_collected_at);
+        $this->assertNull(Provider::where('key', 'hetzner-cloud-second')->firstOrFail()->last_collected_at);
+        $this->assertSame(0, Resource::where('provider_id', Provider::where('key', 'hetzner-cloud-second')->value('id'))->count());
+        $this->assertStringNotContainsString(self::SECOND_TOKEN, Artisan::output());
+    }
+
+    private function configureTwoProjects(): void
+    {
+        $_SERVER['HCLOUD_INSTANCES'] = 'default,second';
+        $_SERVER['HCLOUD_TOKEN'] = self::TOKEN;
+        $_SERVER['HCLOUD_SECOND_TOKEN'] = self::SECOND_TOKEN;
+    }
+
+    /** The default project answers as in fakeApi(); the second one has a single server, also numbered 42. */
+    private function fakeTwoProjects(int $secondStatus): void
+    {
+        $this->fakeApi(project: function (Request $request) use ($secondStatus) {
+            if (! $request->hasHeader('Authorization', 'Bearer '.self::SECOND_TOKEN)) {
+                return null;
+            }
+            if ($secondStatus !== 200) {
+                return Http::response(['error' => ['code' => 'unauthorized']], $secondStatus);
+            }
+
+            $path = parse_url($request->url(), PHP_URL_PATH);
+
+            return Http::response(match ($path) {
+                '/v1/pricing' => ['pricing' => ['currency' => 'EUR', 'floating_ip' => ['price_monthly' => ['net' => '3.0000']], 'volume' => ['price_per_gb_month' => ['net' => '0.0440']]]],
+                '/v1/servers' => $this->listing('servers', [$this->server(['name' => 'web-b'])]),
+                '/v1/volumes' => $this->listing('volumes', []),
+                '/v1/load_balancers' => $this->listing('load_balancers', []),
+                '/v1/floating_ips' => $this->listing('floating_ips', []),
+                '/v1/primary_ips' => $this->listing('primary_ips', []),
+                default => throw new \LogicException("Unexpected request to {$request->url()}"),
+            });
+        });
+    }
+
     private function resource(string $externalId): DiscoveredResource
     {
         foreach ($this->discover() as $resource) {
@@ -325,8 +401,9 @@ class HetznerCloudCollectorTest extends TestCase
      * are told apart by the `page` query parameter.
      *
      * @param  array<string, list<mixed>>  $routes
+     * @param  (\Closure(Request): mixed)|null  $project  answers first for another project (its own token); null passes to the routes
      */
-    private function fakeApi(array $routes = []): void
+    private function fakeApi(array $routes = [], ?\Closure $project = null): void
     {
         $routes = [
             '/v1/pricing' => [['pricing' => [
@@ -342,7 +419,11 @@ class HetznerCloudCollectorTest extends TestCase
             ...$routes,
         ];
 
-        Http::fake(function (Request $request) use ($routes) {
+        Http::fake(function (Request $request) use ($routes, $project) {
+            if ($project !== null && ($other = $project($request)) !== null) {
+                return $other;
+            }
+
             $url = parse_url($request->url());
             parse_str($url['query'] ?? '', $query);
 

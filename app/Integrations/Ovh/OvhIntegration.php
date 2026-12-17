@@ -14,7 +14,8 @@ use Ovh\Api;
 /**
  * OVH, one API key per account. Configured by OVH_APP_KEY, OVH_APP_SECRET and OVH_CONSUMER_KEY;
  * OVH_ENDPOINT picks the region (ovh-eu by default) and OVH_HTTP_PROXY routes the calls through
- * a proxy, for a consumer key that is restricted to one source address.
+ * a proxy, for a consumer key that is restricted to one source address. Another account is another
+ * instance (OVH_INSTANCES=default,second with OVH_SECOND_APP_KEY and the other OVH_SECOND_* variables).
  */
 final class OvhIntegration implements CollectorIntegration
 {
@@ -53,7 +54,7 @@ final class OvhIntegration implements CollectorIntegration
 
     public function multiInstance(): bool
     {
-        return false;
+        return true;
     }
 
     public function billable(): bool

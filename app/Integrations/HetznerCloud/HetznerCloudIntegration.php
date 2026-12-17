@@ -9,7 +9,9 @@ use IacMan\Data\EnvField;
 use IacMan\Data\InstanceConfig;
 
 /**
- * Hetzner Cloud, one project per API token. Configured by HCLOUD_TOKEN.
+ * Hetzner Cloud, one project per API token. Configured by HCLOUD_TOKEN; a token only opens one
+ * project, so another project is another instance (HCLOUD_INSTANCES=default,second with
+ * HCLOUD_SECOND_TOKEN).
  */
 final class HetznerCloudIntegration implements CollectorIntegration
 {
@@ -35,7 +37,7 @@ final class HetznerCloudIntegration implements CollectorIntegration
 
     public function multiInstance(): bool
     {
-        return false;
+        return true;
     }
 
     public function billable(): bool

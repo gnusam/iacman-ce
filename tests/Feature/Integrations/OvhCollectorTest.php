@@ -34,7 +34,13 @@ class OvhCollectorTest extends TestCase
     /** A secret the API would return: it may not reach the database. */
     private const CANARY = 'canary-secret-value';
 
-    private const VARIABLES = ['OVH_ENDPOINT', 'OVH_APP_KEY', 'OVH_APP_SECRET', 'OVH_CONSUMER_KEY', 'OVH_HTTP_PROXY'];
+    private const VARIABLES = [
+        'OVH_ENDPOINT', 'OVH_APP_KEY', 'OVH_APP_SECRET', 'OVH_CONSUMER_KEY', 'OVH_HTTP_PROXY',
+        'OVH_INSTANCES', 'OVH_SECOND_APP_KEY', 'OVH_SECOND_APP_SECRET', 'OVH_SECOND_CONSUMER_KEY',
+    ];
+
+    /** The application key of a second account. */
+    private const SECOND_APP_KEY = 'canary-second-app-key';
 
     /** @var list<RequestInterface> */
     private array $requests = [];
@@ -181,6 +187,47 @@ class OvhCollectorTest extends TestCase
             $this->assertSame('http://192.0.2.9:3128', $options['proxy']);
             $this->assertSame(30, $options['timeout']);
         }
+    }
+
+    public function test_two_accounts_are_two_providers_and_the_same_service_name_in_both_does_not_collide(): void
+    {
+        $this->configureTwoAccounts();
+        $this->fakeTwoAccounts(secondStatus: 200);
+
+        $this->assertSame(0, $this->collect());
+
+        $first = Provider::where('key', 'ovh')->firstOrFail();
+        $second = Provider::where('key', 'ovh-second')->firstOrFail();
+        $this->assertSame(['ovh', 'ovh'], [$first->kind, $second->kind]);
+        $this->assertSame(2, Provider::count());
+
+        // Both accounts have a VPS of the same name: one row each, told apart by the provider.
+        $this->assertSame(7, $first->resources()->count());
+        $this->assertSame(1, $second->resources()->count());
+        $this->assertSame('build-vps', $first->resources()->where('external_id', 'vps-0001.vps.example.com')->firstOrFail()->name);
+        $this->assertSame('other-vps', $second->resources()->where('external_id', 'vps-0001.vps.example.com')->firstOrFail()->name);
+
+        // Each instance signed with its own application key.
+        foreach ($this->requests as $request) {
+            $this->assertContains($request->getHeaderLine('X-Ovh-Application'), [self::APP_KEY, self::SECOND_APP_KEY]);
+        }
+        $this->assertNotEmpty(array_filter($this->requests, fn (RequestInterface $request) => $request->getHeaderLine('X-Ovh-Application') === self::SECOND_APP_KEY));
+
+        $stored = json_encode([DB::table('resources')->get(), DB::table('providers')->get()]);
+        $this->assertStringNotContainsString(self::SECOND_APP_KEY, $stored);
+    }
+
+    public function test_an_account_that_fails_does_not_stop_the_other_one(): void
+    {
+        $this->configureTwoAccounts();
+        $this->fakeTwoAccounts(secondStatus: 403);
+
+        $this->assertSame(1, $this->collect());
+
+        $this->assertNotNull(Provider::where('key', 'ovh')->firstOrFail()->last_collected_at);
+        $this->assertNull(Provider::where('key', 'ovh-second')->firstOrFail()->last_collected_at);
+        $this->assertSame(0, Resource::where('provider_id', Provider::where('key', 'ovh-second')->value('id'))->count());
+        $this->assertStringNotContainsString(self::SECOND_APP_KEY, Artisan::output());
     }
 
     public function test_without_a_proxy_none_is_set(): void
@@ -353,6 +400,42 @@ class OvhCollectorTest extends TestCase
         $_SERVER['OVH_CONSUMER_KEY'] = self::CONSUMER_KEY;
     }
 
+    private function configureTwoAccounts(): void
+    {
+        $this->configure();
+        $_SERVER['OVH_INSTANCES'] = 'default,second';
+        $_SERVER['OVH_SECOND_APP_KEY'] = self::SECOND_APP_KEY;
+        $_SERVER['OVH_SECOND_APP_SECRET'] = 'canary-second-app-secret';
+        $_SERVER['OVH_SECOND_CONSUMER_KEY'] = 'canary-second-consumer-key';
+    }
+
+    /** The default account answers as in fakeApi(); the second one has a single VPS, with the same name. */
+    private function fakeTwoAccounts(int $secondStatus): void
+    {
+        $this->fakeApi(account: function (RequestInterface $request) use ($secondStatus) {
+            if ($request->getHeaderLine('X-Ovh-Application') !== self::SECOND_APP_KEY) {
+                return null;
+            }
+
+            $path = preg_replace('~^/1\.0~', '', $request->getUri()->getPath());
+            if ($path === '/auth/time') {
+                return new Response(200, [], (string) time());
+            }
+            if ($secondStatus !== 200) {
+                return new Response($secondStatus, ['Content-Type' => 'application/json'], '{"message":"This call has not been granted"}');
+            }
+
+            return match ($path) {
+                '/vps' => ['vps-0001.vps.example.com'],
+                '/vps/vps-0001.vps.example.com' => ['name' => 'vps-0001.vps.example.com', 'displayName' => 'other-vps', 'state' => 'running', 'zone' => 'os-region-2'],
+                '/vps/vps-0001.vps.example.com/ips' => ['192.0.2.170'],
+                '/vps/vps-0001.vps.example.com/serviceInfos' => $this->serviceInfos('2027-08-01', ['automatic' => true]),
+                '/dedicated/server', '/domain' => [],
+                default => throw new \UnexpectedValueException("Unrouted request to {$request->getUri()}"),
+            };
+        });
+    }
+
     private function collect(): int
     {
         $this->registry();
@@ -388,8 +471,9 @@ class OvhCollectorTest extends TestCase
      * fails the test.
      *
      * @param  array<string, mixed>  $routes
+     * @param  (\Closure(RequestInterface): mixed)|null  $account  answers first for another account (its own application key), in the same shape as a route; null passes to the routes
      */
-    private function fakeApi(array $routes = []): void
+    private function fakeApi(array $routes = [], ?\Closure $account = null): void
     {
         $routes = [
             '/auth/time' => new Response(200, [], (string) time()),
@@ -425,12 +509,13 @@ class OvhCollectorTest extends TestCase
 
         $this->requests = [];
         $this->options = [];
-        $this->handler = function (RequestInterface $request, array $options) use ($routes) {
+        $this->handler = function (RequestInterface $request, array $options) use ($routes, $account) {
             $this->requests[] = $request;
             $this->options[] = $options;
 
             $path = preg_replace('~^/1\.0~', '', $request->getUri()->getPath());
-            $answer = array_key_exists($path, $routes) ? $routes[$path] : throw new \UnexpectedValueException("Unrouted request to {$request->getUri()}");
+            $answer = $account !== null ? $account($request) : null;
+            $answer ??= array_key_exists($path, $routes) ? $routes[$path] : throw new \UnexpectedValueException("Unrouted request to {$request->getUri()}");
 
             return match (true) {
                 $answer instanceof \Throwable => Create::rejectionFor($answer),
