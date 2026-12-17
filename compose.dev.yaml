@@ -1,0 +1,48 @@
+# Development stack: the source is bind-mounted, tests run inside the app container.
+# Usage: scripts/test, or `docker compose -f compose.dev.yaml exec -T app <command>`.
+name: iacman-ce
+
+services:
+  app:
+    build:
+      context: .
+      target: base
+    restart: unless-stopped
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      SERVER_NAME: ":80"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: iacman
+      DB_USERNAME: iacman
+      DB_PASSWORD: iacman-dev
+      LOG_STACK: single
+    volumes:
+      - .:/app
+    ports:
+      - "8091:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: iacman
+      POSTGRES_USER: iacman
+      POSTGRES_PASSWORD: iacman-dev
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      # Creates the iacman_test database on first start only.
+      - ./docker/dev/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iacman -d iacman"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dbdata:
