@@ -3,7 +3,12 @@
     "name": "iacman/iacman-ce",
     "type": "project",
     "description": "IaCMan Community Edition: a multi-provider infrastructure inventory and cost tracker.",
-    "keywords": ["laravel", "filament", "infrastructure", "inventory"],
+    "keywords": [
+        "laravel",
+        "filament",
+        "infrastructure",
+        "inventory"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
@@ -53,7 +58,8 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
+            "@php artisan package:discover --ansi",
+            "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"

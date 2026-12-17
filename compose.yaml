@@ -1,0 +1,66 @@
+# IaCMan CE example stack: the application, its scheduler and PostgreSQL.
+#
+#   cp .env.example .env     # then set APP_KEY and POSTGRES_PASSWORD
+#   docker compose up -d
+#   docker compose exec app php artisan iacman:create-admin
+#
+# The application listens on 127.0.0.1 only and speaks plain HTTP: put a reverse proxy
+# with TLS in front of it. Integration secrets (HCLOUD_TOKEN, ...) go in .env too; each one
+# also accepts a <NAME>_FILE variant that points to a Docker secret.
+name: iacman
+
+x-app: &app
+  image: ${IACMAN_IMAGE:-iacman:latest}
+  build:
+    context: .
+    target: production
+  restart: unless-stopped
+  env_file: ${IACMAN_ENV_FILE:-.env}
+  environment:
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: iacman
+    DB_USERNAME: iacman
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  volumes:
+    # Logs outlive a redeploy: without this volume a new container erases the traces.
+    - logs:/app/storage/logs
+
+services:
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:${IACMAN_PORT:-8080}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    # The image healthcheck probes the web server, which this container does not run.
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: iacman
+      POSTGRES_USER: iacman
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iacman -d iacman"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dbdata:
+  logs:

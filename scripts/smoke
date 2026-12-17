@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Smoke test of the production image and compose.yaml, on a throwaway project.
+#
+# It builds the image, starts the stack with a generated .env (random key and database
+# password), checks the bodies of /up and /admin/login (a 200 can hide a fatal error),
+# that no migration is pending, that no config cache was written, and that a container
+# without APP_KEY refuses to start with a clear message. Everything is removed at the end.
+#
+# Usage: scripts/smoke      (SMOKE_PORT overrides the host port, 18091 by default)
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+project="iacman-smoke"
+image="iacman-smoke:test"
+port="${SMOKE_PORT:-18091}"
+work="$(mktemp -d "${TMPDIR:-/tmp}/iacman-smoke.XXXXXX")"
+env_file="$work/smoke.env"
+failures=0
+
+compose() {
+    docker compose -p "$project" -f compose.yaml --env-file "$env_file" "$@"
+}
+
+cleanup() {
+    compose down --volumes --remove-orphans > /dev/null 2>&1 || true
+    docker image rm -f "$image" > /dev/null 2>&1 || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+check() {
+    local label="$1"
+    shift
+    if "$@"; then
+        echo "ok    $label"
+    else
+        echo "FAIL  $label"
+        failures=$((failures + 1))
+    fi
+}
+
+body_has() {
+    local url="$1" expected="$2" body
+    body="$(curl -fsS --max-time 20 "$url")" || return 1
+    grep -qi -- "$expected" <<< "$body" && grep -q '</html>' <<< "$body"
+}
+
+no_pending_migration() {
+    local output
+    output="$(compose exec -T app php artisan migrate:status --pending)" || return 1
+    grep -q 'No pending migrations' <<< "$output"
+}
+
+scheduler_running() {
+    compose ps --status running --services | grep -qx scheduler
+}
+
+refuses_without_key() {
+    local output status=0
+    output="$(docker run --rm --network none "$image" php -v 2>&1)" || status=$?
+    [ "$status" -ne 0 ] && grep -q 'APP_KEY is not set' <<< "$output"
+}
+
+{
+    echo "APP_KEY=base64:$(head -c 32 /dev/urandom | base64)"
+    echo "POSTGRES_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')"
+    echo "APP_URL=http://127.0.0.1:$port"
+    echo "IACMAN_PORT=$port"
+    echo "IACMAN_IMAGE=$image"
+    echo "IACMAN_ENV_FILE=$env_file"
+} > "$env_file"
+
+docker build --network host --target production --tag "$image" "$root"
+compose up --detach --wait --no-build
+
+check "/up answers with the application banner" body_has "http://127.0.0.1:$port/up" 'Application up'
+check "/admin/login answers with the login form" body_has "http://127.0.0.1:$port/admin/login" 'sign in'
+check "no migration is pending" no_pending_migration
+check "no config cache on disk" compose exec -T app test ! -e bootstrap/cache/config.php
+check "the scheduler is running" scheduler_running
+check "a container without APP_KEY stops with a clear message" refuses_without_key
+
+if [ "$failures" -ne 0 ]; then
+    echo "smoke: $failures check(s) failed"
+    exit 1
+fi
+echo "smoke: all checks passed"
