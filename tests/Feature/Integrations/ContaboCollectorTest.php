@@ -39,7 +39,20 @@ class ContaboCollectorTest extends TestCase
     /** A secret the API would return: it may not reach the database. */
     private const CANARY = 'canary-secret-value';
 
-    private const VARIABLES = ['CONTABO_CLIENT_ID', 'CONTABO_CLIENT_SECRET', 'CONTABO_API_USER', 'CONTABO_API_PASSWORD', 'CONTABO_INSTANCES'];
+    private const SECOND_CLIENT_ID = 'client-id-second';
+
+    private const SECOND_CLIENT_SECRET = 'canary-second-secret';
+
+    private const SECOND_API_USER = 'second-user@example.com';
+
+    private const SECOND_API_PASSWORD = 'canary-second-password';
+
+    private const SECOND_ACCESS_TOKEN = 'canary-second-access-token';
+
+    private const VARIABLES = [
+        'CONTABO_CLIENT_ID', 'CONTABO_CLIENT_SECRET', 'CONTABO_API_USER', 'CONTABO_API_PASSWORD', 'CONTABO_INSTANCES',
+        'CONTABO_2_CLIENT_ID', 'CONTABO_2_CLIENT_SECRET', 'CONTABO_2_API_USER', 'CONTABO_2_API_PASSWORD',
+    ];
 
     protected function setUp(): void
     {
@@ -85,6 +98,75 @@ class ContaboCollectorTest extends TestCase
         $this->assertSame('contabo', $provider->key);
         $this->assertSame('contabo', $provider->kind);
         $this->assertTrue($provider->billable);
+    }
+
+    public function test_two_accounts_are_two_providers_and_the_same_instance_id_in_both_does_not_collide(): void
+    {
+        $this->configure();
+        $_SERVER['CONTABO_INSTANCES'] = 'default,2';
+        $_SERVER['CONTABO_2_CLIENT_ID'] = self::SECOND_CLIENT_ID;
+        $_SERVER['CONTABO_2_CLIENT_SECRET'] = self::SECOND_CLIENT_SECRET;
+        $_SERVER['CONTABO_2_API_USER'] = self::SECOND_API_USER;
+        $_SERVER['CONTABO_2_API_PASSWORD'] = self::SECOND_API_PASSWORD;
+        $this->fakeApi(second: [$this->vpsItem(['displayName' => 'vps-other', 'status' => 'stopped'])]);
+
+        $this->assertSame(0, $this->collect());
+
+        $first = Provider::where('key', 'contabo')->firstOrFail();
+        $second = Provider::where('key', 'contabo-2')->firstOrFail();
+        $this->assertSame(['contabo', 'contabo'], [$first->kind, $second->kind]);
+        $this->assertSame(2, Provider::count());
+
+        $this->assertSame(3, $first->resources()->count());
+        $this->assertSame(1, $second->resources()->count());
+        $this->assertSame('vps-main', $first->resources()->where('external_id', '1001')->firstOrFail()->name);
+        $this->assertSame('vps-other', $second->resources()->where('external_id', '1001')->firstOrFail()->name);
+        $this->assertSame('stopped', $second->resources()->where('external_id', '1001')->firstOrFail()->status);
+
+        // Each account logged in with its own four values and listed with its own token.
+        $logins = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/openid-connect/token'));
+        $this->assertCount(2, $logins);
+        $users = array_values(array_map(fn (array $pair) => $pair[0]['username'], $logins->all()));
+        $this->assertEqualsCanonicalizing([self::API_USER, self::SECOND_API_USER], $users);
+        foreach ($logins as [$request]) {
+            $secondLogin = $request['client_id'] === self::SECOND_CLIENT_ID;
+            $this->assertSame($secondLogin ? self::SECOND_CLIENT_SECRET : self::CLIENT_SECRET, $request['client_secret']);
+            $this->assertSame($secondLogin ? self::SECOND_API_PASSWORD : self::API_PASSWORD, $request['password']);
+        }
+        foreach (Http::recorded(fn (Request $request) => ! str_ends_with($request->url(), '/openid-connect/token')) as [$request]) {
+            $this->assertTrue($request->hasHeader('Authorization', 'Bearer '.self::SECOND_ACCESS_TOKEN) || $request->hasHeader('Authorization', 'Bearer '.self::ACCESS_TOKEN));
+        }
+
+        $stored = json_encode([DB::table('resources')->get(), DB::table('providers')->get()]);
+        foreach ([self::SECOND_CLIENT_SECRET, self::SECOND_API_PASSWORD, self::SECOND_ACCESS_TOKEN] as $secret) {
+            $this->assertStringNotContainsString($secret, $stored);
+        }
+    }
+
+    public function test_an_account_that_fails_does_not_stop_the_other_one(): void
+    {
+        $this->configure();
+        $_SERVER['CONTABO_INSTANCES'] = 'default,2';
+        $_SERVER['CONTABO_2_CLIENT_ID'] = self::SECOND_CLIENT_ID;
+        $_SERVER['CONTABO_2_CLIENT_SECRET'] = self::SECOND_CLIENT_SECRET;
+        $_SERVER['CONTABO_2_API_USER'] = self::SECOND_API_USER;
+        $_SERVER['CONTABO_2_API_PASSWORD'] = self::SECOND_API_PASSWORD;
+        // The login of the second account is refused; the first one lists a single VPS.
+        Http::fake(function (Request $request) {
+            if (str_ends_with($request->url(), '/openid-connect/token')) {
+                return $request['client_id'] === self::SECOND_CLIENT_ID
+                    ? Http::response('{"error":"invalid_grant"}', 401)
+                    : Http::response(['access_token' => self::ACCESS_TOKEN]);
+            }
+
+            return Http::response(['data' => [$this->vpsItem()], '_pagination' => ['size' => 100, 'totalElements' => 1, 'totalPages' => 1, 'page' => 1]]);
+        });
+
+        $this->assertSame(1, $this->collect());
+
+        $this->assertNotNull(Provider::where('key', 'contabo')->firstOrFail()->last_collected_at);
+        $this->assertNull(Provider::where('key', 'contabo-2')->firstOrFail()->last_collected_at);
+        $this->assertSame(1, Resource::count());
     }
 
     public function test_a_vps_comes_with_its_addresses_and_its_specs_and_no_price(): void
@@ -327,10 +409,13 @@ class ContaboCollectorTest extends TestCase
      * Serves the API from memory. `token` is the answer of the OAuth2 endpoint, `list` the
      * pages of the list (a response is returned as it is, an array is a 200 answer), or
      * `instances` a list that is cut into pages of the requested size as the real API does.
+     * The second account (client id SECOND_CLIENT_ID) gets its own access token and the
+     * instances of `$second`, none by default.
      *
      * @param  array<string, mixed>  $routes
+     * @param  list<array<string, mixed>>  $second
      */
-    private function fakeApi(array $routes = []): void
+    private function fakeApi(array $routes = [], array $second = []): void
     {
         $routes = [
             'token' => ['access_token' => self::ACCESS_TOKEN, 'expires_in' => 300, 'token_type' => 'Bearer'],
@@ -342,11 +427,11 @@ class ContaboCollectorTest extends TestCase
             ...$routes,
         ];
 
-        Http::fake(function (Request $request) use ($routes) {
+        Http::fake(function (Request $request) use ($routes, $second) {
             $path = parse_url($request->url(), PHP_URL_PATH);
 
             if (str_ends_with($path, '/openid-connect/token')) {
-                $token = $routes['token'];
+                $token = $request['client_id'] === self::SECOND_CLIENT_ID ? ['access_token' => self::SECOND_ACCESS_TOKEN, 'expires_in' => 300] : $routes['token'];
 
                 return $token instanceof GuzzleResponse ? Create::promiseFor($token) : Http::response($token);
             }
@@ -362,7 +447,7 @@ class ContaboCollectorTest extends TestCase
                 return $answer instanceof GuzzleResponse ? Create::promiseFor($answer) : Http::response($answer);
             }
 
-            $all = $routes['instances'];
+            $all = $request->hasHeader('Authorization', 'Bearer '.self::SECOND_ACCESS_TOKEN) ? $second : $routes['instances'];
             $size = (int) $request['size'];
 
             return Http::response([

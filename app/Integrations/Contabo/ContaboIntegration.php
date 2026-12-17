@@ -11,7 +11,9 @@ use IacMan\Data\InstanceConfig;
 /**
  * Contabo, the VPS of one customer account. Configured by the four values of the API section of
  * the customer control panel: CONTABO_CLIENT_ID, CONTABO_CLIENT_SECRET, CONTABO_API_USER (the login
- * e-mail address) and CONTABO_API_PASSWORD.
+ * e-mail address) and CONTABO_API_PASSWORD. Another customer account is another instance
+ * (CONTABO_INSTANCES=default,2 with CONTABO_2_CLIENT_ID and the three others); the default
+ * instance keeps the plain variables and the provider key `contabo`.
  */
 final class ContaboIntegration implements CollectorIntegration
 {
@@ -42,7 +44,7 @@ final class ContaboIntegration implements CollectorIntegration
 
     public function multiInstance(): bool
     {
-        return false;
+        return true;
     }
 
     /** The API has no price, but the costs of the instances are typed by hand or read from invoices. */
