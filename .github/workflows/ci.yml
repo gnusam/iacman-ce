@@ -1,0 +1,58 @@
+# Every step is a script or a command of the repository, so that a contributor replays the same
+# checks locally: scripts/test, vendor/bin/pint, composer audit, scripts/scan-public, scripts/smoke.
+# No secret is needed: the workflow only reads the repository.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  # The release workflow runs these checks before it publishes an image.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # The scan reads the whole history, not only the last commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Start the development stack
+        run: docker compose -f compose.dev.yaml up -d --build --wait
+
+      # The source is bind-mounted over /app, so the dependencies are installed into it.
+      - name: Install the dependencies
+        run: docker compose -f compose.dev.yaml exec -T app composer install --no-interaction --prefer-dist
+
+      - name: Tests
+        run: scripts/test
+
+      - name: Code style
+        run: docker compose -f compose.dev.yaml exec -T app vendor/bin/pint --test
+
+      - name: Dependency audit
+        run: docker compose -f compose.dev.yaml exec -T app composer audit
+
+      - name: Scan for secrets and internal terms
+        run: scripts/scan-public
+
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Production image and compose.yaml
+        run: scripts/smoke
+
+      - name: Extension by derived image
+        run: scripts/smoke-extend
