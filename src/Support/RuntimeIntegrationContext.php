@@ -91,6 +91,10 @@ final class RuntimeIntegrationContext implements IntegrationContext
 
     public function clientSource(ClientSource $source): void
     {
+        // clients.source = 'manual' marks the clients typed in the interface, which no source may touch.
+        if ($source->key() === 'manual') {
+            throw new \LogicException($this->prefix().'the client source key "manual" is reserved for the clients typed in the interface.');
+        }
         $this->clientSources[] = $source;
     }
 

@@ -27,4 +27,11 @@ return [
     'relations' => [
         'resources' => 'Recursos',
     ],
+    'sync' => [
+        'none' => 'Ningún origen de clientes declarado.',
+        'unknown_source' => 'Ningún origen de clientes declarado tiene la clave :key.',
+        'empty_id' => 'Se devolvió un cliente sin identificador.',
+        'done' => ':key: :synced cliente(s) sincronizado(s), :deactivated desactivado(s).',
+        'failed' => ':key: la sincronización falló, no se guardó nada: :message',
+    ],
 ];

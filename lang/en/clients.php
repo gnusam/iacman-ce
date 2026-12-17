@@ -27,4 +27,11 @@ return [
     'relations' => [
         'resources' => 'Resources',
     ],
+    'sync' => [
+        'none' => 'No client source declared.',
+        'unknown_source' => 'No declared client source has the key :key.',
+        'empty_id' => 'A client without an identifier was returned.',
+        'done' => ':key: :synced client(s) synchronised, :deactivated deactivated.',
+        'failed' => ':key: synchronisation failed, nothing was stored: :message',
+    ],
 ];
