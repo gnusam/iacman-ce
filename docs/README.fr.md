@@ -41,7 +41,7 @@ Compose télécharge l'image et ne construit rien. S'il ne peut pas la télécha
 
 - Les secrets passent uniquement par l'environnement Docker. Chaque variable d'intégration accepte une variante `_FILE` qui donne le chemin d'un fichier (secret Docker) ; `APP_KEY` et `POSTGRES_PASSWORD` n'en ont pas et se lisent dans `.env`. Ne passez pas un mot de passe par `docker exec -e` : il est visible dans `ps` ; utilisez `_FILE` ou la saisie au prompt.
 - Il n'y a pas de rôles : tout compte voit et modifie tout. La connexion est un email et un mot de passe locaux.
-- Seul Hetzner Cloud renvoie des prix ; pour les autres fournisseurs, le coût se saisit à la main sur la ressource, et une valeur saisie n'est jamais écrasée par une collecte.
+- Seul Hetzner Cloud renvoie des prix ; pour les autres fournisseurs, le coût se saisit à la main sur la ressource, et une valeur saisie n'est jamais écrasée par une collecte. Prévu, sans date : importer les factures électroniques des fournisseurs (Factur-X / ZUGFeRD, UBL, CII) pour rapprocher leurs lignes des ressources et montrer les écarts de coût (voir la [roadmap](../README.md#roadmap), en anglais).
 - Le verrou d'inventaire est un advisory lock PostgreSQL : il ne fonctionne pas derrière un pooler en mode transaction (PgBouncer `pool_mode = transaction`).
 - Le container parle en HTTP simple sur 127.0.0.1 : placez un reverse proxy avec TLS devant et déclarez-le dans `TRUSTED_PROXIES` (voir [configuration.md](configuration.md#behind-a-reverse-proxy)).
 

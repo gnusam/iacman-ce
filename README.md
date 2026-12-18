@@ -29,9 +29,15 @@ The published image is built for `linux/amd64` only. On an arm64 machine (a Rasp
 ## What it does not do
 
 - **No roles.** Every account can see and change everything. Give an account only to people you trust with the whole inventory. Sign-in is a local email and password; there is no registration page and no password reset by mail.
-- **Few prices.** Only Hetzner Cloud returns what a resource costs. For the other providers the cost is typed by hand on the resource, and a cost you typed is never overwritten by a later collection.
+- **Few prices.** Only Hetzner Cloud returns what a resource costs. For the other providers the cost is typed by hand on the resource, and a cost you typed is never overwritten by a later collection. Reading the providers' electronic invoices is on the [roadmap](#roadmap).
 - **No HTTPS by itself.** The application speaks plain HTTP on 127.0.0.1. Put a reverse proxy with TLS in front of it before exposing it, and list it in `TRUSTED_PROXIES` (see [docs/configuration.md](docs/configuration.md#behind-a-reverse-proxy)).
 - **No currency conversion.** Amounts are added per currency.
+
+## Roadmap
+
+Planned, without a date:
+
+- **Cost reconciliation from electronic invoices.** Import the structured invoices of your providers (Factur-X / ZUGFeRD, UBL and CII, the formats behind the European standard EN 16931), match their lines with the resources of the inventory, and show the gaps: a resource without a cost, an invoiced line without a resource, an amount that differs from the one on record. It targets the providers whose API returns no price. A cost you typed will still not be overwritten without your agreement.
 
 ## Quick start
 
