@@ -9,6 +9,7 @@ use IacMan\Support\EnvInstanceResolver;
 use IacMan\Support\IntegrationRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Tests\Fixtures\ClientSourcesIntegration;
 use Tests\Fixtures\ClosureClientSource;
 use Tests\TestCase;
@@ -139,6 +140,25 @@ class SyncClientsTest extends TestCase
         $this->assertTrue(Client::where(['source' => 'crm', 'external_id' => 'c1'])->exists());
         $this->assertFalse(Client::where('external_id', 'other')->exists());
         $this->assertTrue($stays->refresh()->active, 'a failing source deactivates nothing');
+    }
+
+    public function test_a_failed_source_is_logged_with_its_key_and_never_with_the_secret(): void
+    {
+        $_SERVER['CLIENTSRC_TOKEN'] = 'secret-token-value';
+        $this->declare(new ClosureClientSource('broken', fn () => throw new \RuntimeException('401 for secret-token-value')));
+        $logged = [];
+        Log::spy();
+        Log::shouldReceive('error')->andReturnUsing(function (string $message, array $context = []) use (&$logged): void {
+            $logged[] = [$message, $context];
+        });
+
+        [$code] = $this->sync();
+
+        $this->assertSame(1, $code);
+        $this->assertCount(1, $logged);
+        $this->assertSame('broken', $logged[0][1]['source']);
+        $this->assertSame('401 for ***', $logged[0][1]['message']);
+        $this->assertStringNotContainsString('secret-token-value', json_encode($logged));
     }
 
     public function test_a_source_can_be_named_and_an_unknown_one_fails(): void

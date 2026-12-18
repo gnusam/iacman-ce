@@ -9,6 +9,7 @@ use IacMan\Support\EnvInstanceResolver;
 use IacMan\Support\IntegrationRegistry;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * iacman:sync-clients: refreshes the `clients` table from the ClientSource of every active
@@ -55,7 +56,11 @@ class SyncClients extends Command
                 $this->info(__('clients.sync.done', ['key' => $source->key()] + $counts));
             } catch (\Throwable $error) {
                 $failures++;
-                $this->error(__('clients.sync.failed', ['key' => $source->key(), 'message' => $this->scrub($error->getMessage(), $registry, $resolver)]));
+                $message = $this->scrub($error->getMessage(), $registry, $resolver);
+                $this->error(__('clients.sync.failed', ['key' => $source->key(), 'message' => $message]));
+                // Also logged: nobody reads the output of a scheduled command. The scrubbed message
+                // only, never the exception, whose message and trace may quote a secret.
+                Log::error('iacman:sync-clients: sync failed, nothing was stored', ['source' => $source->key(), 'message' => $message]);
             }
         }
 
