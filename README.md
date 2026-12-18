@@ -28,7 +28,7 @@ Version 0.x. The code works and is tested, but the extension API (the `IacMan\` 
 
 - **No roles.** Every account can see and change everything. Give an account only to people you trust with the whole inventory. Sign-in is a local email and password; there is no registration page and no password reset by mail.
 - **Few prices.** Only Hetzner Cloud returns what a resource costs. For the other providers the cost is typed by hand on the resource, and a cost you typed is never overwritten by a later collection.
-- **No HTTPS by itself.** The application speaks plain HTTP on 127.0.0.1. Put a reverse proxy with TLS in front of it before exposing it.
+- **No HTTPS by itself.** The application speaks plain HTTP on 127.0.0.1. Put a reverse proxy with TLS in front of it before exposing it, and list it in `TRUSTED_PROXIES` (see [docs/configuration.md](docs/configuration.md#behind-a-reverse-proxy)).
 - **No currency conversion.** Amounts are added per currency.
 
 ## Quick start

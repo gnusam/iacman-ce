@@ -40,9 +40,11 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('IaCMan')
-            ->brandLogo(asset('logo.svg'))
+            // Closures: the panel is built before TrustProxies runs, an URL made now would stay
+            // http behind a TLS proxy and the browser would block it as mixed content.
+            ->brandLogo(fn (): string => asset('logo.svg'))
             ->brandLogoHeight('2rem')
-            ->favicon(asset('logo.svg'))
+            ->favicon(fn (): string => asset('logo.svg'))
             ->colors([
                 'primary' => Color::Indigo,
             ])

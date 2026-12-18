@@ -31,6 +31,6 @@ La seconde commande demande un mot de passe d'au moins 12 caractères, deux fois
 - Il n'y a pas de rôles : tout compte voit et modifie tout. La connexion est un email et un mot de passe locaux.
 - Seul Hetzner Cloud renvoie des prix ; pour les autres fournisseurs, le coût se saisit à la main sur la ressource, et une valeur saisie n'est jamais écrasée par une collecte.
 - Le verrou d'inventaire est un advisory lock PostgreSQL : il ne fonctionne pas derrière un pooler en mode transaction (PgBouncer `pool_mode = transaction`).
-- Le container parle en HTTP simple sur 127.0.0.1 : placez un reverse proxy avec TLS devant.
+- Le container parle en HTTP simple sur 127.0.0.1 : placez un reverse proxy avec TLS devant et déclarez-le dans `TRUSTED_PROXIES` (voir [configuration.md](configuration.md#behind-a-reverse-proxy)).
 
 Les variables de chaque fournisseur et les commandes planifiées sont décrites dans [configuration.md](configuration.md), l'écriture d'une extension dans [extending.md](extending.md).

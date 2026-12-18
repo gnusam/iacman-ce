@@ -31,6 +31,6 @@ El segundo comando pide una contraseña de al menos 12 caracteres, dos veces, si
 - No hay roles: cualquier cuenta ve y modifica todo. El acceso es un correo y una contraseña locales.
 - Solo Hetzner Cloud devuelve precios; en los demás proveedores el coste se escribe a mano en el recurso, y un valor escrito nunca lo sobrescribe una recopilación.
 - El bloqueo de inventario es un bloqueo consultivo de PostgreSQL: no funciona detrás de un pooler en modo transacción (PgBouncer `pool_mode = transaction`).
-- El contenedor habla HTTP simple en 127.0.0.1: ponga delante un reverse proxy con TLS.
+- El contenedor habla HTTP simple en 127.0.0.1: ponga delante un reverse proxy con TLS y declárelo en `TRUSTED_PROXIES` (vea [configuration.md](configuration.md#behind-a-reverse-proxy)).
 
 Las variables de cada proveedor y los comandos programados están en [configuration.md](configuration.md), y cómo escribir una extensión en [extending.md](extending.md).

@@ -9,6 +9,7 @@ IaCMan CE is configured by environment variables only. With `compose.yaml`, they
 | `APP_KEY` | none, required | Encrypts sessions. Generate it with `echo "base64:$(openssl rand -base64 32)"`. A container without it refuses to start. |
 | `POSTGRES_PASSWORD` | none, required | Password of the bundled PostgreSQL. |
 | `APP_URL` | `http://localhost:8080` | The public address of the panel. |
+| `TRUSTED_PROXIES` | none: no proxy is trusted | Addresses of the reverse proxy whose `X-Forwarded-*` headers are believed: a comma-separated list of IP addresses or CIDR ranges, or `*`. See [Behind a reverse proxy](#behind-a-reverse-proxy). |
 | `IACMAN_PORT` | `8080` | Host port of the panel, bound to 127.0.0.1. |
 | `IACMAN_IMAGE` | `iacman:latest` | Image that `app` and `scheduler` run. Built from the `Dockerfile` when it does not exist. |
 | `IACMAN_ENV_FILE` | `.env` | Environment file handed to the containers. |
@@ -68,3 +69,14 @@ A cost you typed or took from an invoice is never overwritten by a collection fr
 ## Behind a reverse proxy
 
 The panel listens on plain HTTP on 127.0.0.1. Terminate TLS in a reverse proxy on the same host, forward to `127.0.0.1:IACMAN_PORT`, and set `APP_URL` to the public address.
+
+The application then learns from the `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port` and `X-Forwarded-For` headers that the browser speaks HTTPS, under which name, and from which address. It believes them only from the addresses listed in `TRUSTED_PROXIES`. Without it, the panel builds `http://` links on an HTTPS page, which the browser blocks as mixed content, its session cookie lacks the `Secure` flag, and every visitor shares the proxy address, which is also the key of the login rate limit (5 attempts a minute per address).
+
+```sh
+# The proxy is the only thing that can reach the port, as with compose.yaml, which binds it to 127.0.0.1
+TRUSTED_PROXIES=*
+# Otherwise, the addresses the proxy connects from
+TRUSTED_PROXIES=10.0.12.5,10.0.13.0/24
+```
+
+`*` trusts whatever connects to the container, so use it only when nothing but the proxy can reach the port: anyone else could claim to be on HTTPS, under another name, or come from any address and dodge the login rate limit. Docker hides the real peer: a proxy on the host reaches a published port through the gateway of the compose network, not from 127.0.0.1, and a proxy in a container connects from its own address on a network it shares with IaCMan. The proxy must write the address it saw as the last entry of `X-Forwarded-For`, not merely pass on what the client sent: Caddy and Traefik do by default, nginx with `$proxy_add_x_forwarded_for`.

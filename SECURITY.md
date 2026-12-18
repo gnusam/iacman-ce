@@ -14,7 +14,7 @@ The project is maintained by one person, so there is no guaranteed response time
 
 - **Secrets come from the environment of the container.** They are read at run time and are kept out of the configuration cache, the logs and the database, including the `raw` column of a resource. A third-party package that reads `env()` on its own is outside this guarantee.
 - **There are no roles.** Every account has full access to the inventory. Create accounts only for people who may see everything.
-- **There is no TLS in the container.** Put a reverse proxy with TLS in front of it. The compose file binds the panel to 127.0.0.1 for that reason.
+- **There is no TLS in the container.** Put a reverse proxy with TLS in front of it. The compose file binds the panel to 127.0.0.1 for that reason. The `X-Forwarded-*` headers are believed only from the addresses in `TRUSTED_PROXIES`, none by default.
 - **Integration tokens should be read-only** wherever the provider offers it. IaCMan CE only reads from the providers.
 - **The inventory lock needs a direct PostgreSQL connection**, or a pooler in session mode, not transaction mode.
 

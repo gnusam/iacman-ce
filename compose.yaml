@@ -5,7 +5,7 @@
 #   docker compose exec app php artisan iacman:create-admin
 #
 # The application listens on 127.0.0.1 only and speaks plain HTTP: put a reverse proxy
-# with TLS in front of it. Integration secrets (HCLOUD_TOKEN, ...) go in .env too; each one
+# with TLS in front of it and set TRUSTED_PROXIES. Integration secrets (HCLOUD_TOKEN, ...) go in .env too; each one
 # also accepts a <NAME>_FILE variant that points to a Docker secret.
 name: iacman
 
