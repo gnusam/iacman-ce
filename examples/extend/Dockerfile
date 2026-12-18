@@ -17,7 +17,7 @@ USER root
 
 COPY acme-sample /usr/src/acme-sample
 
-# `composer` stays in the CE image and /app/vendor is writable, so this is a plain composer
+# `composer` stays in the CE image and root may write /app/vendor, so this is a plain composer
 # require. The Composer credentials are a BuildKit secret: mounted for this one RUN, never in
 # a layer, never in `docker history`. The mount is optional, a public package needs none. The
 # cache is switched off so that nothing is left under COMPOSER_HOME either.
