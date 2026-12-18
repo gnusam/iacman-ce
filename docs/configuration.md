@@ -11,10 +11,20 @@ IaCMan CE is configured by environment variables only. With `compose.yaml`, they
 | `APP_URL` | `http://localhost:8080` | The public address of the panel. |
 | `TRUSTED_PROXIES` | none: no proxy is trusted | Addresses of the reverse proxy whose `X-Forwarded-*` headers are believed: a comma-separated list of IP addresses or CIDR ranges, or `*`. See [Behind a reverse proxy](#behind-a-reverse-proxy). |
 | `IACMAN_PORT` | `8080` | Host port of the panel, bound to 127.0.0.1. |
-| `IACMAN_IMAGE` | `iacman:latest` | Image that `app` and `scheduler` run. Built from the `Dockerfile` when it does not exist. |
+| `IACMAN_IMAGE` | `iacman:latest` | Image that `app` and `scheduler` run, for example `ghcr.io/gnusam/iacman:0.1.0`. `docker compose up -d` pulls it when it is not on the host and builds it from the `Dockerfile` only if the pull fails (or with `--build`); the published images are `linux/amd64` only. |
 | `IACMAN_ENV_FILE` | `.env` | Environment file handed to the containers. |
 | `APP_LOCALE` | `en` | Language of the panel before a user picks one: `en`, `fr` or `es`. Each user can change it from the user menu. |
 | `LOG_STACK`, `LOG_LEVEL` | `daily,stderr`, `info` | Where and how much the application logs. Logs are written to the `logs` volume. |
+
+### Writing values in `.env`
+
+Compose parses `.env` before the containers see it, and it changes some values on the way. An unquoted `$name` is replaced by the variable of that name, or by nothing when there is none, and an unquoted value stops at ` #` (a space, then `#`): the rest is taken for a comment. Double quotes keep ` #` but still replace `$name`. Single quotes keep the value exactly as written, so a value that contains `$`, ` #` or a quote goes between single quotes:
+
+```sh
+HCLOUD_TOKEN='pa$word #1'
+```
+
+An apostrophe inside a single-quoted value is written `\'` (checked with Compose 5.5.1). To avoid the question for an integration secret, put it in a file and use the `_FILE` variant: the file is read as it is, minus the whitespace around it. `APP_KEY` and `POSTGRES_PASSWORD` have no `_FILE` variant; the values the documentation generates (`openssl rand -base64 32` and `openssl rand -hex 24`) contain none of these characters.
 
 ## Integrations
 
@@ -30,6 +40,21 @@ An integration is **active** as soon as every one of its required variables is s
 | Dokploy | `DOKPLOY_URL`, `DOKPLOY_API_KEY` S, `DOKPLOY_SERVER` O |
 
 Give each integration the least access it needs: a read-only token wherever the provider offers one. IaCMan CE only reads.
+
+### Access each integration needs
+
+Every call below is a `GET`. **A call that the provider refuses fails the whole collection of that account**, not only the resource type it was meant for: nothing is stored for it, the previous inventory stays as it was, and the error is logged and printed by `iacman:collect`. A credential that lacks one of these rights is better replaced than worked around.
+
+| Integration | Calls | Access to grant |
+|---|---|---|
+| Hetzner Cloud | `/v1/pricing`, `/v1/servers`, `/v1/volumes`, `/v1/load_balancers`, `/v1/floating_ips`, `/v1/primary_ips` | A project API token with the **Read** permission. |
+| Hetzner Robot | `/server`, `/ip`, `/storagebox` | A web service user. The Robot documentation describes no read-only scope for it. |
+| OVHcloud | `/vps`, `/vps/{name}`, `/vps/{name}/serviceInfos`, `/vps/{name}/ips`, `/dedicated/server`, `/dedicated/server/{name}`, `/dedicated/server/{name}/serviceInfos`, `/domain`, `/domain/{name}/serviceInfos`, `/me` | A consumer key whose access rules allow `GET` on `/vps`, `/dedicated/server`, `/domain` (each with its `/*`) and `/me`. |
+| Gandi | `/v5/domain/domains`, `/v5/certificate/issued-certs` | A personal access token that can see the domain names and the certificates of the organization, or of the one `GANDI_SHARING_ID` names. |
+| Contabo | `/v1/compute/instances`, after an OAuth2 login with the four variables | An API user that can list the compute instances of the account. |
+| Dokploy | `/api/project.all`, `/api/compose.one`, `/api/application.one` | An API key of a user who can see every project: `project.all` lists only the projects its user may open. |
+
+Storage Boxes of Hetzner Robot are the exception that the API itself imposes: the Robot documentation says that `GET /storagebox` still answers but only for the included BX10 (100 GB) boxes, the others having moved to Hetzner Console. The other Storage Boxes of an account do not appear in the inventory, and IaCMan CE does not read the Hetzner Console API, where they are now managed.
 
 ### Several accounts of one provider
 

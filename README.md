@@ -41,8 +41,9 @@ You need Docker with the Compose plugin, `git` and `openssl`, and a read-only AP
 git clone https://github.com/gnusam/iacman-ce.git
 cd iacman-ce
 cp .env.example .env
-sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
-sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+sed -i.bak "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+rm .env.bak
 ```
 
 Open `.env`, remove the `#` in front of `HCLOUD_TOKEN=` and paste your token after the equals sign. If port 8080 is taken on your machine, change `IACMAN_PORT` in the same file. Then:
@@ -60,10 +61,21 @@ docker compose exec app php artisan iacman:collect
 
 `docker compose exec app php artisan iacman:doctor` lists the integrations, the instances that are configured and the variables that are missing, without ever printing a value.
 
+### Run the published image instead of building it
+
+Set `IACMAN_IMAGE` in `.env` and leave out `--build`:
+
+```sh
+echo 'IACMAN_IMAGE=ghcr.io/gnusam/iacman:0.1.0' >> .env
+docker compose up -d
+```
+
+Compose pulls the image and builds nothing. If it cannot pull it (a wrong tag, no network, an arm64 host, see Status), it falls back to building from the source: a `Building` line in the output tells which one happened. Pin a version tag rather than `latest`.
+
 ## Secrets
 
 - **Secrets reach the application through the environment of the container, nothing else.** They are read when needed and are never written to the configuration cache, to a log, or to the database. The `.env` file is not read by the application: Compose hands it to the containers as environment variables.
-- **Every variable also accepts a `_FILE` variant** that holds the path of a file, for Docker or Kubernetes secrets: `HCLOUD_TOKEN_FILE=/run/secrets/hcloud_token`.
+- **Every integration variable also accepts a `_FILE` variant** that holds the path of a file, for Docker or Kubernetes secrets: `HCLOUD_TOKEN_FILE=/run/secrets/hcloud_token`. `APP_KEY` and `POSTGRES_PASSWORD` do not: they are read from `.env`.
 - **Do not pass a password with `docker exec -e` or `docker compose exec -e`.** The value is visible in the process list of the host (`ps`) and in the shell history. The administrator password is asked at a hidden prompt; in a script, use `IACMAN_ADMIN_PASSWORD_FILE` with a file that is read-only for its owner, never `IACMAN_ADMIN_PASSWORD` on a command line.
 - Compose keeps the database password in `.env`, which should be readable by you only (`chmod 600 .env`).
 
