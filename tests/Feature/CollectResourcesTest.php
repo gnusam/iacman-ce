@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\Fixtures\FakeCollectorIntegration;
 use Tests\TestCase;
 
@@ -223,6 +224,25 @@ class CollectResourcesTest extends TestCase
         $this->assertSame(1, $status);
         $this->assertStringNotContainsString(self::CANARY, $output);
         $this->assertStringContainsString('token=***', $output);
+    }
+
+    public function test_a_failed_collection_is_logged_with_its_provider_and_never_with_the_secret(): void
+    {
+        $this->configure(['FAKECLOUD_TOKEN' => self::CANARY]);
+        FakeCollectorIntegration::$behaviour['fake-cloud'] = fn () => throw new \RuntimeException('GET https://api.example.com/?token='.self::CANARY.' failed');
+        $logged = [];
+        Log::spy();
+        Log::shouldReceive('error')->andReturnUsing(function (string $message, array $context = []) use (&$logged): void {
+            $logged[] = [$message, $context];
+        });
+
+        $this->collect($status);
+
+        $this->assertSame(1, $status);
+        $this->assertCount(1, $logged);
+        $this->assertSame('fake-cloud', $logged[0][1]['provider']);
+        $this->assertSame('GET https://api.example.com/?token=*** failed', $logged[0][1]['message']);
+        $this->assertStringNotContainsString(self::CANARY, json_encode($logged));
     }
 
     public function test_a_null_cost_does_not_wipe_a_cost_whose_source_is_set(): void

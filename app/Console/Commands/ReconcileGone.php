@@ -79,6 +79,7 @@ class ReconcileGone extends Command
                 $this->line(__('collect.disabled', ['key' => $provider->key]));
             } elseif ($provider->last_collected_at === null || $provider->last_collected_at->lt(now()->subHours(self::MAX_COLLECT_AGE_HOURS))) {
                 $this->line(__('reconcile.stale', ['key' => $provider->key, 'hours' => self::MAX_COLLECT_AGE_HOURS]));
+                Log::warning('iacman:reconcile-gone: no recent collection, nothing concluded', ['provider' => $provider->key, 'hours' => self::MAX_COLLECT_AGE_HOURS]);
             } else {
                 $count += $this->mark($provider, $this->gone($provider));
             }

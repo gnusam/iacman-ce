@@ -106,12 +106,15 @@ class ReconcileGoneTest extends TestCase
         $this->collectAt('10:00', ['a', 'b', 'c']);
         $this->collectAt('11:00', ['a', 'b']);
         Carbon::setTestNow('2026-03-01 13:00:01');
+        Log::spy();
 
         $output = $this->command('iacman:reconcile-gone', ['provider' => 'fake-cloud', '--force' => true], $status);
 
         $this->assertSame(0, $status);
         $this->assertSame([], $this->decommissioned());
         $this->assertStringContainsString('fake-cloud: no successful collection in the last 2 hours, skipped.', $output);
+        // Also logged: nobody reads the output of a scheduled command.
+        Log::shouldHaveReceived('warning')->once()->with(\Mockery::type('string'), ['provider' => 'fake-cloud', 'hours' => 2]);
     }
 
     public function test_a_disabled_provider_is_left_alone_even_with_force(): void

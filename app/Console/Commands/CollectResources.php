@@ -10,6 +10,7 @@ use IacMan\Data\DiscoveredResource;
 use IacMan\Data\InstanceConfig;
 use IacMan\Support\IntegrationRegistry;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 /**
  * iacman:collect: asks every collector of an active integration what its provider hosts and
@@ -77,7 +78,11 @@ class CollectResources extends Command
             } catch (\Throwable $error) {
                 // Nothing was stored for this provider: last_collected_at keeps its old value.
                 $failures++;
-                $this->error(__('collect.failed', ['key' => $provider->key, 'message' => $this->scrub($error->getMessage(), $integration, $instance)]));
+                $message = $this->scrub($error->getMessage(), $integration, $instance);
+                $this->error(__('collect.failed', ['key' => $provider->key, 'message' => $message]));
+                // Also logged: nobody reads the output of a scheduled command. The scrubbed message
+                // only, never the exception, whose message and trace may quote a secret.
+                Log::error('iacman:collect: collection failed, nothing was stored', ['provider' => $provider->key, 'message' => $message]);
             }
         }
 
