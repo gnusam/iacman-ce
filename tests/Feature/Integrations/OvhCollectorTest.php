@@ -110,7 +110,7 @@ class OvhCollectorTest extends TestCase
         ], $vps->specs);
         $this->assertNull($vps->monthlyCost);
         $this->assertNull($vps->costSource);
-        $this->assertSame('EUR', $vps->currency);
+        $this->assertNull($vps->currency, 'no price, so no currency is claimed');
     }
 
     public function test_a_vps_without_a_display_name_nor_a_renewal_is_named_after_its_id(): void

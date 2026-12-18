@@ -96,7 +96,7 @@ class HetznerRobotCollectorTest extends TestCase
         $this->assertSame(['product' => 'EX44', 'traffic' => '20 TB', 'paid_until' => '2027-01-31', 'cancelled' => false], $server->specs);
         $this->assertNull($server->monthlyCost);
         $this->assertNull($server->costSource);
-        $this->assertSame('EUR', $server->currency);
+        $this->assertNull($server->currency, 'no price, so no currency is claimed');
 
         $this->assertSame('192.0.2.51', $this->resource('robot:1002')->name, 'an empty name falls back to the IP');
     }

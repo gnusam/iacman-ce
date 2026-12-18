@@ -75,7 +75,6 @@ final class OvhCollector implements Collector
                     ...$this->contract($info),
                 ],
                 'monthly_cost' => null,
-                'currency' => 'EUR',
                 'raw' => [
                     ...PickFields::from($vps, self::RAW_VPS),
                     'ips' => $ips,
@@ -108,7 +107,6 @@ final class OvhCollector implements Collector
                     ...$this->contract($info),
                 ],
                 'monthly_cost' => null,
-                'currency' => 'EUR',
                 'raw' => [
                     ...PickFields::from($server, self::RAW_DEDICATED),
                     'serviceInfos' => PickFields::from($info, self::RAW_SERVICE_INFOS),
@@ -166,7 +164,6 @@ final class OvhCollector implements Collector
                     'paid_by_us' => $nichandle === null || $billing === null ? null : $billing === $nichandle,
                 ],
                 'monthly_cost' => null,
-                'currency' => 'EUR',
                 'raw' => ['name' => $name, 'serviceInfos' => PickFields::from($info, self::RAW_SERVICE_INFOS)],
             ]);
         }

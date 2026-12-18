@@ -245,7 +245,7 @@ final class HetznerCloudCollector implements Collector
             'specs' => ['ip' => $item['ip'] ?? null, 'ip_type' => $item['type'] ?? null, 'assignee_id' => $item['assignee_id'] ?? null],
             // The API prices primary IPs per datacenter, not per address: that price is not read.
             'monthly_cost' => null,
-            'currency' => 'EUR', 'cost_source' => 'hetzner_api', 'raw' => PickFields::from($item, self::RAW_PRIMARY_IP),
+            'cost_source' => 'hetzner_api', 'raw' => PickFields::from($item, self::RAW_PRIMARY_IP),
         ]);
     }
 }

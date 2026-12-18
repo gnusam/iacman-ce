@@ -148,7 +148,7 @@ final class ContaboCollector implements Collector
             ],
             // Not exposed by the API.
             'monthly_cost' => null,
-            'currency' => 'EUR', 'raw' => PickFields::from($item, self::RAW_INSTANCE),
+            'raw' => PickFields::from($item, self::RAW_INSTANCE),
         ]);
     }
 }

@@ -184,7 +184,22 @@ class ContaboCollectorTest extends TestCase
         $this->assertSame(['product_id' => 'V45', 'cores' => 4, 'ram_gb' => 8.0, 'disk_gb' => 200.0], $vps->specs);
         $this->assertNull($vps->monthlyCost);
         $this->assertNull($vps->costSource);
-        $this->assertSame('EUR', $vps->currency);
+        $this->assertNull($vps->currency, 'no price, so no currency is claimed');
+    }
+
+    public function test_a_cost_typed_by_hand_keeps_its_currency_and_its_source_on_the_next_pass(): void
+    {
+        $this->configure();
+        $this->fakeApi();
+        $this->collect();
+        Resource::where('external_id', '1001')->update(['monthly_cost' => '20.00', 'currency' => 'USD', 'cost_source' => 'manual']);
+
+        $this->assertSame(0, $this->collect());
+
+        $vps = Resource::where('external_id', '1001')->firstOrFail();
+        $this->assertSame('20.00', $vps->monthly_cost);
+        $this->assertSame('USD', $vps->currency);
+        $this->assertSame('manual', $vps->cost_source);
     }
 
     public function test_a_vps_without_a_display_name_takes_its_name_then_its_id_and_a_sparse_one_is_listed(): void

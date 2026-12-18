@@ -124,7 +124,7 @@ final class GandiCollector implements Collector
                 'creation' => data_get($item, 'dates.registry_created_at'),
                 'autorenew' => $autorenew ? 'auto' : 'manual',
             ],
-            'currency' => 'EUR', 'raw' => PickFields::from($item, self::RAW_DOMAIN),
+            'raw' => PickFields::from($item, self::RAW_DOMAIN),
         ]);
     }
 
@@ -168,7 +168,7 @@ final class GandiCollector implements Collector
                 'expiration' => data_get($item, 'dates.ends_at'),
                 'alt_names' => $item['altnames'] ?? null,
             ],
-            'currency' => 'EUR', 'raw' => PickFields::from($item, self::RAW_CERTIFICATE),
+            'raw' => PickFields::from($item, self::RAW_CERTIFICATE),
         ]);
     }
 }

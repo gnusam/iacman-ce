@@ -90,7 +90,7 @@ class GandiCollectorTest extends TestCase
         $this->assertSame('gandi', $domain->region);
         $this->assertNull($domain->ipv4);
         $this->assertNull($domain->monthlyCost);
-        $this->assertSame('EUR', $domain->currency);
+        $this->assertNull($domain->currency, 'no price, so no currency is claimed');
         $this->assertSame(
             ['registrar' => 'gandi', 'expiration' => '2027-05-05T10:00:00Z', 'creation' => '2020-05-05T10:00:00Z', 'autorenew' => 'auto'],
             $domain->specs,

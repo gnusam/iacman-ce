@@ -145,7 +145,6 @@ final class HetznerRobotCollector implements Collector
                 'cancelled' => $item['cancelled'] ?? null,
             ]),
             'monthly_cost' => null,
-            'currency' => 'EUR',
             'raw' => PickFields::from($item, self::RAW_SERVER),
         ]);
     }
@@ -170,7 +169,6 @@ final class HetznerRobotCollector implements Collector
                 'locked' => $item['locked'] ?? null,
             ]),
             'monthly_cost' => null,
-            'currency' => 'EUR',
             'raw' => PickFields::from($item, self::RAW_IP),
         ]);
     }
@@ -193,7 +191,6 @@ final class HetznerRobotCollector implements Collector
                 'paid_until' => $item['paid_until'] ?? null,
             ]),
             'monthly_cost' => null,
-            'currency' => 'EUR',
             'raw' => PickFields::from($item, self::RAW_STORAGE_BOX),
         ]);
     }

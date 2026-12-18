@@ -156,7 +156,9 @@ final class ProviderSync
         $attributes['specs'] = RawRedactor::redact($attributes['specs'] ?? []);
 
         // The column is not nullable and defaults to EUR: no currency from the API means "keep".
-        if ($attributes['currency'] === null) {
+        // So does no price: a currency qualifies a price, and the one stored belongs to the figure
+        // somebody typed.
+        if ($attributes['currency'] === null || $attributes['monthly_cost'] === null) {
             unset($attributes['currency']);
         }
 
