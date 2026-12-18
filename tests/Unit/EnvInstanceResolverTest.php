@@ -258,9 +258,28 @@ class EnvInstanceResolverTest extends TestCase
         $this->assertSame(['true', 'false'], [$instance->get('URL'), $instance->get('TOKEN')]);
     }
 
-    /** A request header `Token` becomes $_SERVER['HTTP_TOKEN']. */
+    /**
+     * A request header `Token` becomes $_SERVER['HTTP_TOKEN'], basic auth fills PHP_AUTH_USER,
+     * PHP_AUTH_PW and REMOTE_USER, the Content-Type header CONTENT_TYPE, the URL PATH_INFO and
+     * QUERY_STRING: each family is refused, whatever follows it.
+     */
     #[TestWith(['HTTP'])]
     #[TestWith(['HTTP_ACME'])]
+    #[TestWith(['HTTPS'])]
+    #[TestWith(['REMOTE_ACME'])]
+    #[TestWith(['SERVER'])]
+    #[TestWith(['REQUEST'])]
+    #[TestWith(['CONTENT'])]
+    #[TestWith(['QUERY'])]
+    #[TestWith(['PATH'])]
+    #[TestWith(['SCRIPT'])]
+    #[TestWith(['DOCUMENT'])]
+    #[TestWith(['AUTH'])]
+    #[TestWith(['PHP'])]
+    #[TestWith(['PHP_AUTH'])]
+    #[TestWith(['SSL_CLIENT'])]
+    #[TestWith(['REDIRECT_HTTP'])]
+    #[TestWith(['ORIG_PATH'])]
     #[TestWith(['acme'])]
     #[TestWith([''])]
     public function test_an_unsafe_prefix_is_refused(string $prefix): void
@@ -269,6 +288,15 @@ class EnvInstanceResolverTest extends TestCase
         $this->expectExceptionMessage('Integration acme_cloud: the environment prefix must');
 
         $this->resolver()->inspect(self::integration(prefix: $prefix));
+    }
+
+    #[TestWith(['HTTPBIN'])]
+    #[TestWith(['SERVERLESS'])]
+    #[TestWith(['ACME_SERVER'])]
+    #[TestWith(['HETZNER_ROBOT'])]
+    public function test_a_prefix_that_only_looks_like_a_request_family_is_accepted(string $prefix): void
+    {
+        $this->assertSame([], $this->resolver()->inspect(self::integration(prefix: $prefix))['errors']);
     }
 
     public function test_the_result_is_the_same_once_the_config_is_cached(): void

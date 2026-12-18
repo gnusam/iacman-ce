@@ -20,7 +20,7 @@ flowchart TB
 
 ## The contracts
 
-- `Integration`: `key()` (lowercase, digits and `_`), `label()`, `envPrefix()`, `envFields()` (a list of `EnvField`, each secret or not, required or not, with an optional default), `multiInstance()` and `boot(IntegrationContext $context)`. `boot()` is called only when at least one instance is configured, and does no SQL and no network call.
+- `Integration`: `key()` (lowercase, digits and `_`), `label()`, `envPrefix()` (capitals, digits and `_`; its first segment must not be that of a variable PHP fills from the request, such as `HTTP_HOST`, `REMOTE_ADDR`, `SERVER_NAME`, `CONTENT_TYPE` or `PHP_AUTH_PW`), `envFields()` (a list of `EnvField`, each secret or not, required or not, with an optional default), `multiInstance()` and `boot(IntegrationContext $context)`. `boot()` is called only when at least one instance is configured, and does no SQL and no network call.
 - `CollectorIntegration extends Integration`: `collector(InstanceConfig $instance): Collector` and `billable()`. A `Collector` has one method, `discover()`, that returns a list of `DiscoveredResource` and **throws on any partial or failed answer**: `iacman:reconcile-gone` treats a returned list as complete.
 - `ClientSource`: a `key()` and `clients()` that yields `DiscoveredClient` objects. The key `manual` is reserved for the clients typed in the panel.
 - `IntegrationContext`, handed to `boot()`: `instances()`, `commands()`, `schedule()`, `filamentPlugin()`, `replaceResource()`, `resourceType()`, `resourceFilter()`, `clientSource()` and `salesSource()` (experimental).

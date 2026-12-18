@@ -20,8 +20,20 @@ use Illuminate\Support\Env;
  */
 final class EnvInstanceResolver
 {
-    /** HTTP_* is refused: PHP fills it from the request headers, so a visitor could set it. */
-    private const PREFIX = '/\A(?!HTTP(_|\z))[A-Z][A-Z0-9_]*\z/';
+    private const PREFIX = '/\A[A-Z][A-Z0-9_]*\z/';
+
+    /**
+     * Env::get() reads $_SERVER first, and in a web request PHP fills it from the request:
+     * HTTP_* from the headers, PHP_AUTH_USER, PHP_AUTH_PW and REMOTE_USER from basic auth,
+     * CONTENT_TYPE, QUERY_STRING, PATH_INFO, REQUEST_URI, SERVER_NAME, and SSL_* or REDIRECT_*
+     * under some servers. A prefix whose first segment starts one of these families would
+     * let a visitor set a value: one variable of each family is enough to refuse it.
+     */
+    private const REQUEST_VARIABLES = [
+        'HTTP_HOST', 'HTTPS', 'REMOTE_ADDR', 'SERVER_NAME', 'REQUEST_URI', 'CONTENT_TYPE', 'QUERY_STRING',
+        'PATH_INFO', 'SCRIPT_NAME', 'DOCUMENT_URI', 'AUTH_TYPE', 'PHP_AUTH_PW', 'GATEWAY_INTERFACE',
+        'SSL_PROTOCOL', 'REDIRECT_STATUS', 'ORIG_PATH_INFO', 'CONTEXT_PREFIX', 'UNIQUE_ID', 'FCGI_ROLE',
+    ];
 
     private const INSTANCE_NAME = '/\A[a-z0-9][a-z0-9-]*\z/';
 
@@ -48,8 +60,11 @@ final class EnvInstanceResolver
      */
     public function inspect(Integration $integration): array
     {
-        if (preg_match(self::PREFIX, $integration->envPrefix()) !== 1) {
-            throw new \LogicException("Integration {$integration->key()}: the environment prefix must be made of A-Z, 0-9 and _, and must not be HTTP or start with HTTP_.");
+        $prefix = $integration->envPrefix();
+        $requestFamilies = array_map(fn (string $variable) => strtok($variable, '_'), self::REQUEST_VARIABLES);
+
+        if (preg_match(self::PREFIX, $prefix) !== 1 || in_array(strtok($prefix, '_'), $requestFamilies, true)) {
+            throw new \LogicException("Integration {$integration->key()}: the environment prefix must be made of A-Z, 0-9 and _, and its first segment must not be that of a variable PHP fills from the request (HTTP_HOST, REMOTE_ADDR, SERVER_NAME, CONTENT_TYPE, PHP_AUTH_PW...).");
         }
 
         $fields = $integration->envFields();
