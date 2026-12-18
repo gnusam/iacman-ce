@@ -13,6 +13,7 @@ The project is maintained by one person, so there is no guaranteed response time
 ## What the application assumes
 
 - **Secrets come from the environment of the container.** They are read at run time and are kept out of the configuration cache, the logs and the database, including the `raw` column of a resource. A third-party package that reads `env()` on its own is outside this guarantee.
+- **What you typed at a provider is inventory.** Names, labels, tags and descriptions are stored and shown as the provider returns them. A secret written there is masked only when something gives it away (a name such as `password` or `root_pw`, a `key=value` form, the shape of a known token), not when it sits under a neutral label: keep secrets out of them.
 - **There are no roles.** Every account has full access to the inventory. Create accounts only for people who may see everything.
 - **There is no TLS in the container.** Put a reverse proxy with TLS in front of it. The compose file binds the panel to 127.0.0.1 for that reason. The `X-Forwarded-*` headers are believed only from the addresses in `TRUSTED_PROXIES`, none by default.
 - **Integration tokens should be read-only** wherever the provider offers it. IaCMan CE only reads from the providers.

@@ -35,6 +35,7 @@ class RawRedactorTest extends TestCase
             'variables map' => [['variables' => ['stripe' => $c]]],
             'environment map under a neutral key' => [['config' => ['DB_HOST' => 'db', 'STRIPE' => $c]]],
             'secret used as a key' => [['registries' => ["https://{$login}@registry.example.com" => ['id' => 1]]]],
+            'labels and tags typed by hand' => [['labels' => ['root_pw' => $c, 'db-pw' => $c, 'MDP' => $c], 'tags' => ["pw:{$c}", "mdp: {$c}", "PW={$c}"]]],
 
             // Name/value pairs
             'pair name value' => [['list' => [['name' => 'DB_PASSWORD', 'value' => $c]]]],

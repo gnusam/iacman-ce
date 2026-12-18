@@ -18,8 +18,11 @@ final class RawRedactor
 
     private const MAX_BYTES = 65536;
 
-    /** Words that announce a secret, wherever they sit in a name: apiToken, DB_PASSWORD, x-auth-user. */
-    private const WORDS = 'pass|pwd|secret|token|key|credential|auth|env|user[_-]?data|private|cookie|session|bearer|jwt|dsn|webhook|signature|variable|cloud[_-]?init|build[_-]?args|conn(?:ection)?[_-]?str|(?<![a-z])t?otp(?![a-z])';
+    /**
+     * Words that announce a secret, wherever they sit in a name: apiToken, DB_PASSWORD, x-auth-user.
+     * The short ones only as a word of their own: root_pw, db-mdp (a label or tag typed by hand).
+     */
+    private const WORDS = 'pass|pwd|secret|token|key|credential|auth|env|user[_-]?data|private|cookie|session|bearer|jwt|dsn|webhook|signature|variable|cloud[_-]?init|build[_-]?args|conn(?:ection)?[_-]?str|(?<![a-z])(?:t?otp|pw|mdp)(?![a-z])';
 
     /** Inventory data in spite of the word `private`. */
     private const PRIVATE_ADDRESS = '/^private_?(?:net|networks?|ips?|ipv[46]|address(?:es)?)$/i';
@@ -48,7 +51,7 @@ final class RawRedactor
         // password=..., "api_key": "...", Authorization: ..., <password>... (*** is ours)
         '/(?:'.self::WORDS.')[\w.\-\[\]]{0,64}[\\\\"\']{0,4}\s{0,8}(?:[=>]|:(?=[\s\\\\"\'\[{]))\s{0,8}(?!\*{3}(?:[&#]|$))\S/i',
         // password:... without a space; other words would catch host:port and image:tag
-        '/(?:pass(?:word|wd|phrase|e)?|pwd|secret|token|(?<![a-z])key|(?:api|access|private)[_-]?key|credentials?|authorization):\S/i',
+        '/(?:pass(?:word|wd|phrase|e)?|pwd|secret|token|(?<![a-z])(?:key|pw|mdp)|(?:api|access|private)[_-]?key|credentials?|authorization):\S/i',
         // the password is ... and password ..., told from "password manager" by a digit
         '/\b(?:pass(?:word|wd|phrase|e)|pwd|sshpass\s+-p)\s+(?:is\s+)?(?=\S{0,256}\d)\S{6}/i',
         // a name/value pair inside a text that is not valid JSON
