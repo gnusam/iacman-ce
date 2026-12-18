@@ -9,3 +9,8 @@
 /storage/framework/sessions/*
 /storage/framework/views/*
 /.phpunit.cache
+/.phpunit.result.cache
+# Caches and credentials of a development tree: a config cache would freeze its settings
+# into the image, and auth.json holds the tokens of private Composer repositories.
+/bootstrap/cache/*.php
+/auth.json
