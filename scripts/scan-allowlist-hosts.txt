@@ -37,3 +37,5 @@ api.ovh.com
 api.gandi.net
 api.contabo.com
 auth.contabo.com
+# Signed-off-by line of the Dependabot commits.
+email: support@github.com
