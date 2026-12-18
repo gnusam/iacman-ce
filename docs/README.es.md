@@ -1,6 +1,6 @@
 # IaCMan CE en español
 
-IaCMan CE es un inventario autoalojado de la infraestructura que se alquila a varios proveedores: servidores, máquinas dedicadas, volúmenes, direcciones IP, dominios, balanceadores de carga y aplicaciones, con el coste de cada uno. Lee las API de los proveedores, guarda el resultado en PostgreSQL y lo muestra en un panel web en inglés, francés y español. Nunca modifica nada en un proveedor.
+IaCMan CE es un inventario autoalojado de la infraestructura que se alquila a varios proveedores: servidores, máquinas dedicadas, volúmenes, direcciones IP, dominios, balanceadores de carga y aplicaciones, con el coste de cada uno. Lee las API de los proveedores, guarda el resultado en PostgreSQL y lo muestra en un panel web en inglés, francés y español, con tres temas de colores que cada usuario elige en el menú de usuario (se pueden añadir más, véase la [configuración](configuration.md#themes), en inglés). Nunca modifica nada en un proveedor.
 
 Versión 0.x: la API de extensión y el esquema de la base de datos pueden cambiar todavía entre versiones menores. La documentación completa está en inglés en el [README](../README.md).
 

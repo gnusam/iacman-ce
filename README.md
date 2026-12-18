@@ -2,7 +2,7 @@
 
 IaCMan CE is a self-hosted inventory of the infrastructure you rent from several providers: servers, dedicated machines, volumes, IP addresses, domains, load balancers and applications, in one place, with what each of them costs.
 
-It reads your providers through their APIs, keeps what it finds in a PostgreSQL database and shows it in a web panel in English, French and Spanish. It notices when a resource disappears from a provider, groups the machines of one host into logical servers, and adds up the monthly cost per currency and per provider. It never changes anything at a provider: it only reads.
+It reads your providers through their APIs, keeps what it finds in a PostgreSQL database and shows it in a web panel in English, French and Spanish, with three colour themes each user can switch between (and more you can add, see [docs/configuration.md](docs/configuration.md#themes)). It notices when a resource disappears from a provider, groups the machines of one host into logical servers, and adds up the monthly cost per currency and per provider. It never changes anything at a provider: it only reads.
 
 ```mermaid
 %%{init: {"theme": "neutral"}}%%

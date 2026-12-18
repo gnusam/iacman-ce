@@ -14,6 +14,7 @@ IaCMan CE is configured by environment variables only. With `compose.yaml`, they
 | `IACMAN_IMAGE` | `iacman:latest` | Image that `app` and `scheduler` run, for example `ghcr.io/gnusam/iacman:0.1.0`. `docker compose up -d` pulls it when it is not on the host and builds it from the `Dockerfile` only if the pull fails (or with `--build`); the published images are `linux/amd64` only. |
 | `IACMAN_ENV_FILE` | `.env` | Environment file handed to the containers. |
 | `APP_LOCALE` | `en` | Language of the panel before a user picks one: `en`, `fr` or `es`. Each user can change it from the user menu. |
+| `APP_THEME` | the first theme | Colour theme before a user picks one, and on the sign-in page: `classic`, `ocean` or `orchid`. An unknown value, or a theme removed since a user chose it, gives the first theme. See [Themes](#themes). |
 | `LOG_STACK`, `LOG_LEVEL` | `daily,stderr`, `info` | Where and how much the application logs. Logs are written to the `logs` volume. |
 
 ### Writing values in `.env`
@@ -67,6 +68,35 @@ HCLOUD_SECOND_TOKEN=token-of-the-second-project
 ```
 
 An instance name uses lowercase letters, digits and `-`; in a variable name, `-` becomes `_` and the name is in capitals (`eu-west` gives `HCLOUD_EU_WEST_TOKEN`). The provider appears in the panel as `hetzner-cloud` for `default` and `hetzner-cloud-second` for `second`. A value that is not a list of names, a JSON for example, is reported by `iacman:doctor` rather than ignored.
+
+## Themes
+
+The panel ships three colour themes, `classic` (the original indigo), `ocean` and `orchid`. Each user picks one from the **Theme** entry of the user menu, which shows the colours of every theme and marks the active one; the choice is stored on the account and applies from the next page. It is independent of the light, dark or system mode of the panel, which works with every theme. The success, warning, danger and info colours do not change with the theme.
+
+A user who has not picked a theme, and the sign-in page, get `APP_THEME`. When it is unset or names no theme, or when the theme a user picked has been removed since, the first theme of `config/themes.php` applies.
+
+### Adding a theme
+
+Themes are the entries of `config/themes.php`, a key and the Filament colours of the theme. Adding a theme is adding an entry, with no other code:
+
+```php
+'harbor' => [
+    'colors' => ['primary' => Color::Blue, 'gray' => Color::Neutral],
+],
+```
+
+`primary` and `gray` are the two that matter; a value is a palette of `Filament\Support\Colors\Color` or a single colour (`'#2563eb'`) from which Filament derives one. The name shown in the menu is `theme.names.<key>` of `lang/<locale>/core.php`; a theme without one shows its key, capitalised (`Harbor`). Keep the text of a primary button readable: the buttons of every theme must reach a 4.5:1 contrast in light and dark mode, which the stock Tailwind palettes do not all do for the 500 and 600 shades (see the comment in `config/themes.php`; `tests/Feature/ThemeTest.php` checks it).
+
+To provide your own file without touching the sources, copy `config/themes.php` from the CE sources, edit it, and put it in a derived image, the way [docs/extending.md](extending.md#packaging) adds a package. The file replaces the stock one, so keep the entries you want to keep:
+
+```dockerfile
+FROM ghcr.io/gnusam/iacman:0.1.0
+USER root
+COPY themes.php /app/config/themes.php
+USER iacman
+```
+
+The translations of the names go the same way, in `lang/<locale>/core.php`, or are left out.
 
 ## The administrator account
 

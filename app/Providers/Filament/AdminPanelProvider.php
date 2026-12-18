@@ -4,6 +4,8 @@ namespace App\Providers\Filament;
 
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\SetTheme;
+use App\Support\ThemeCatalog;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -12,7 +14,6 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Filament\Widgets\AccountWidget;
 use IacMan\Support\IntegrationRegistry;
 use IacMan\Support\PanelResources;
@@ -45,12 +46,10 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(fn (): string => asset('logo.svg'))
             ->brandLogoHeight('2rem')
             ->favicon(fn (): string => asset('logo.svg'))
-            ->colors([
-                'primary' => Color::Indigo,
-            ])
+            // The colors are those of the theme, registered per request by SetTheme.
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
-            ->userMenuItems($this->localeMenuItems())
+            ->userMenuItems([...$this->themeMenuItems(), ...$this->localeMenuItems()])
             ->resources(PanelResources::apply($this->kernelResources(), $registry->replacements()))
             ->plugins($registry->plugins())
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -67,15 +66,46 @@ class AdminPanelProvider extends PanelProvider
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
                 SetLocale::class,
+                SetTheme::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 AuthenticateSession::class,
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // A Livewire update does not replay the panel middleware, only these: the colors
+            // computed while it renders are those of the theme of the page.
+            ->persistentMiddleware([SetTheme::class])
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * The "Theme" entry: every theme with a preview of its colors, each posting to theme.update.
+     * Nothing is listed when config/themes.php declares no theme.
+     *
+     * @return array<string, Action>
+     */
+    protected function themeMenuItems(): array
+    {
+        return [
+            'theme' => Action::make('theme')
+                ->label(fn (): string => __('core.theme.menu'))
+                ->view('filament.theme-menu')
+                ->viewData(function (): array {
+                    $themes = app(ThemeCatalog::class);
+                    $active = $themes->resolve(auth()->user()?->theme);
+
+                    return ['themes' => array_map(fn (string $key): array => [
+                        'key' => $key,
+                        'label' => $themes->label($key),
+                        'swatches' => $themes->swatches($key),
+                        'active' => $key === $active,
+                    ], $themes->keys())];
+                })
+                ->visible(fn (): bool => app(ThemeCatalog::class)->keys() !== []),
+        ];
     }
 
     /**
