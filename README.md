@@ -24,6 +24,8 @@ flowchart LR
 
 Version 0.x. The code works and is tested, but the extension API (the `IacMan\` namespace) and the database schema may still change between minor versions. Pin the image to a version, read the release notes before upgrading, and back up the database.
 
+The published image is built for `linux/amd64` only. On an arm64 machine (a Raspberry Pi, an Apple silicon host running Linux containers), build the image locally with `docker compose up -d --build`, as in the quick start.
+
 ## What it does not do
 
 - **No roles.** Every account can see and change everything. Give an account only to people you trust with the whole inventory. Sign-in is a local email and password; there is no registration page and no password reset by mail.

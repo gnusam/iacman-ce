@@ -35,8 +35,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # v1.2.3 gives the tags 1.2.3, 1.2 and 1; a 0.x tag gets no bare major tag, since a
-      # 0.x release may break the one before it.
+      # v1.2.3 gives the tags 1.2.3, 1.2, 1 and latest (the action adds latest to every release
+      # tag that is not a prerelease); a 0.x tag gets no bare major tag, since a 0.x release may
+      # break the one before it.
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -50,6 +51,8 @@ jobs:
         with:
           context: .
           target: production
+          # amd64 only: arm64 hosts build the image themselves (docker compose up -d --build).
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

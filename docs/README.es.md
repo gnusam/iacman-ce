@@ -4,6 +4,8 @@ IaCMan CE es un inventario autoalojado de la infraestructura que se alquila a va
 
 Versión 0.x: la API de extensión y el esquema de la base de datos pueden cambiar todavía entre versiones menores. La documentación completa está en inglés en el [README](../README.md).
 
+La imagen publicada se construye solo para `linux/amd64`. En una máquina arm64 (Raspberry Pi, equipo Apple silicon que ejecuta contenedores Linux), construya la imagen en local con `docker compose up -d --build`, como en el inicio rápido.
+
 ## Inicio rápido
 
 Hacen falta Docker con el plugin Compose, `git`, `openssl` y un token de API de solo lectura de un proveedor (aquí Hetzner Cloud).

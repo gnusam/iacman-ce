@@ -11,9 +11,6 @@ name: iacman
 
 x-app: &app
   image: ${IACMAN_IMAGE:-iacman:latest}
-  build:
-    context: .
-    target: production
   restart: unless-stopped
   env_file: ${IACMAN_ENV_FILE:-.env}
   environment:
@@ -30,6 +27,10 @@ x-app: &app
 services:
   app:
     <<: *app
+    # Only this service builds: the scheduler runs the image that app builds or pulls.
+    build:
+      context: .
+      target: production
     ports:
       - "127.0.0.1:${IACMAN_PORT:-8080}:80"
     depends_on:
@@ -38,6 +39,8 @@ services:
 
   scheduler:
     <<: *app
+    # The image of app, which builds or pulls it: never a pull of its own.
+    pull_policy: never
     command: ["php", "artisan", "schedule:work"]
     # The image healthcheck probes the web server, which this container does not run: this one
     # checks that the scheduler is the main process. A disabled healthcheck would make
