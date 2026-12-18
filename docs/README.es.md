@@ -2,6 +2,8 @@
 
 IaCMan CE es un inventario autoalojado de la infraestructura que se alquila a varios proveedores: servidores, máquinas dedicadas, volúmenes, direcciones IP, dominios, balanceadores de carga y aplicaciones, con el coste de cada uno. Lee las API de los proveedores, guarda el resultado en PostgreSQL y lo muestra en un panel web en inglés, francés y español, con tres temas de colores que cada usuario elige en el menú de usuario (se pueden añadir más, véase la [configuración](configuration.md#themes), en inglés). Nunca modifica nada en un proveedor.
 
+![El panel de control, en inglés, con un parque inventado](images/dashboard.jpg)
+
 Versión 0.x: la API de extensión y el esquema de la base de datos pueden cambiar todavía entre versiones menores. La documentación completa está en inglés en el [README](../README.md).
 
 La imagen publicada se construye solo para `linux/amd64`. En una máquina arm64 (Raspberry Pi, equipo Apple silicon que ejecuta contenedores Linux), construya la imagen en local con `docker compose up -d --build`, como en el inicio rápido.
