@@ -8,6 +8,10 @@
 ARG BASE_IMAGE=iacman:latest
 FROM ${BASE_IMAGE}
 
+# The CE image runs as iacman and the code belongs to root: the build steps run as root, and
+# the last line hands the image back to iacman.
+USER root
+
 # A package that needs a PHP extension installs it first, in its own layer:
 #   RUN install-php-extensions sqlsrv pdo_sqlsrv
 
@@ -31,3 +35,7 @@ RUN --mount=type=secret,id=composer_auth,required=false,target=/run/composer/aut
     COMPOSER_HOME=/run/composer COMPOSER_CACHE_DIR=/dev/null \
     composer config repositories.acme-sample '{"type": "path", "url": "/usr/src/acme-sample", "options": {"symlink": false}}' \
     && composer require --no-interaction --no-progress --update-no-dev --optimize-autoloader acme/iacman-sample:@dev
+
+# What the steps above wrote into the caches must stay writable by the application.
+RUN chown -R iacman:iacman /app/storage /app/bootstrap/cache
+USER iacman

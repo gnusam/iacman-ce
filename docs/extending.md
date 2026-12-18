@@ -36,7 +36,7 @@ An extension may add nullable columns to a table of the core, and relations to a
 
 ## Packaging
 
-Add the package to the image with a derived image, which needs no change to IaCMan CE: `FROM` the CE image, `composer require`, and `install-php-extensions` for any PHP extension the package needs. The CE image keeps `composer` and a writable `vendor/` for this. [examples/extend](../examples/extend/README.md) has a small package (an integration, a client source and a panel page) and a Dockerfile, and `scripts/smoke-extend` proves the whole path, including that a Composer credential passed as a build secret does not reach a layer.
+Add the package to the image with a derived image, which needs no change to IaCMan CE: `FROM` the CE image, `composer require`, and `install-php-extensions` for any PHP extension the package needs. The CE image keeps `composer` for this. It runs as the unprivileged user `iacman`, who may write only `storage/` and `bootstrap/cache/`: a derived image runs its steps after `USER root`, gives those two folders back with `chown -R iacman:iacman`, and ends with `USER iacman`. [examples/extend](../examples/extend/README.md) has a small package (an integration, a client source and a panel page) and a Dockerfile, and `scripts/smoke-extend` proves the whole path, including that a Composer credential passed as a build secret does not reach a layer.
 
 Register the integration in the service provider of the package:
 

@@ -44,7 +44,13 @@ ENV APP_ENV=production \
     LOG_STACK=daily,stderr
 COPY --from=build /app /app
 COPY docker/entrypoint.sh /usr/local/bin/iacman-entrypoint
-RUN chmod +x /usr/local/bin/iacman-entrypoint
+# The application runs as iacman, who can write only its storage, its caches and Caddy's state;
+# the code stays root's. The frankenphp binary of the base image can bind port 80 without root.
+# A derived image switches to root for its own steps and back to iacman (examples/extend).
+RUN chmod +x /usr/local/bin/iacman-entrypoint \
+    && useradd --system --user-group --uid 1000 --home-dir /app --no-create-home --shell /usr/sbin/nologin iacman \
+    && chown -R iacman:iacman /app/storage /app/bootstrap/cache /data/caddy /config/caddy
+USER iacman
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
     CMD curl -fsS http://localhost/up > /dev/null || exit 1
 ENTRYPOINT ["iacman-entrypoint"]

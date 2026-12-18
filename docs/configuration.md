@@ -18,7 +18,7 @@ IaCMan CE is configured by environment variables only. With `compose.yaml`, they
 
 ## Integrations
 
-An integration is **active** as soon as every one of its required variables is set, and **inactive** otherwise. An inactive integration adds no menu entry, no command and no schedule, and leaves nothing in the database. A variable ending in `_FILE` replaces the variable without the suffix: it holds the absolute path of a file whose content is the value.
+An integration is **active** as soon as every one of its required variables is set, and **inactive** otherwise. An inactive integration adds no menu entry, no command and no schedule, and leaves nothing in the database. A variable ending in `_FILE` replaces the variable without the suffix: it holds the absolute path of a file whose content is the value. The application runs as the user `iacman`, uid 1000, not as root: the file must be readable by that uid (a Compose secret keeps the owner and mode of the file on the host).
 
 | Integration | Variables (S = secret, O = optional) |
 |---|---|

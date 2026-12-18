@@ -90,6 +90,8 @@ check "the scheduler is running" scheduler_running
 check "stack traces carry no call arguments" bash -c "[ \"\$(docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app php -r 'echo ini_get(\"zend.exception_ignore_args\");')\" = 1 ]"
 check "PHP keeps its errors out of the page" bash -c "[ \"\$(docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app php -r 'echo in_array(strtolower((string) ini_get(\"display_errors\")), [\"\", \"0\", \"off\"], true) ? \"off\" : \"on\";')\" = off ]"
 check "pages forbid framing and do not advertise PHP" headers_hardened
+check "the application does not run as root" bash -c "[ \"\$(docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app id -u)\" != 0 ]"
+check "the code is not writable by the application" bash -c "! docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app test -w /app/vendor/autoload.php"
 check "a container without APP_KEY stops with a clear message" refuses_without_key
 
 if [ "$failures" -ne 0 ]; then
