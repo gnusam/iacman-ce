@@ -57,6 +57,12 @@ scheduler_running() {
     compose ps --status running --services | grep -qx scheduler
 }
 
+headers_hardened() {
+    local headers
+    headers="$(curl -fsS --max-time 20 -D - -o /dev/null "http://127.0.0.1:$port/admin/login")" || return 1
+    ! grep -qi '^x-powered-by:' <<< "$headers" && grep -qi '^x-frame-options: DENY' <<< "$headers"
+}
+
 refuses_without_key() {
     local output status=0
     output="$(docker run --rm --network none "$image" php -v 2>&1)" || status=$?
@@ -82,6 +88,8 @@ check "no migration is pending" no_pending_migration
 check "no config cache on disk" compose exec -T app test ! -e bootstrap/cache/config.php
 check "the scheduler is running" scheduler_running
 check "stack traces carry no call arguments" bash -c "[ \"\$(docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app php -r 'echo ini_get(\"zend.exception_ignore_args\");')\" = 1 ]"
+check "PHP keeps its errors out of the page" bash -c "[ \"\$(docker compose -p '$project' -f compose.yaml --env-file '$env_file' exec -T app php -r 'echo in_array(strtolower((string) ini_get(\"display_errors\")), [\"\", \"0\", \"off\"], true) ? \"off\" : \"on\";')\" = off ]"
+check "pages forbid framing and do not advertise PHP" headers_hardened
 check "a container without APP_KEY stops with a clear message" refuses_without_key
 
 if [ "$failures" -ne 0 ]; then
