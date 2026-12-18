@@ -48,7 +48,7 @@ final class HetznerCloudCollector implements Collector
 
     private const RAW_PRIMARY_IP = [
         'id', 'name', 'type', 'ip', 'created', 'labels', 'blocked', 'assignee_id', 'assignee_type', 'auto_delete',
-        'datacenter.name', 'datacenter.location.name', 'protection.delete',
+        'location.name', 'datacenter.name', 'datacenter.location.name', 'protection.delete',
     ];
 
     public function __construct(private readonly InstanceConfig $instance) {}
@@ -227,9 +227,27 @@ final class HetznerCloudCollector implements Collector
             'ipv4' => ($item['type'] ?? '') === 'ipv4' ? ($item['ip'] ?? null) : null,
             'ipv6' => ($item['type'] ?? '') === 'ipv6' ? ($item['ip'] ?? null) : null,
             'specs' => ['ip' => $item['ip'] ?? null, 'ip_type' => $item['type'] ?? null, 'server' => $item['server'] ?? null],
-            'monthly_cost' => (float) data_get($pricing, 'floating_ip.price_monthly.net') ?: null,
+            'monthly_cost' => $this->floatingIpPrice($item, $pricing),
             'currency' => 'EUR', 'cost_source' => 'hetzner_api', 'raw' => PickFields::from($item, self::RAW_FLOATING_IP),
         ]);
+    }
+
+    /**
+     * The price per type and location of `floating_ips`, or the single `floating_ip` price that
+     * the API deprecated in its favour.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $pricing
+     */
+    private function floatingIpPrice(array $item, array $pricing): ?float
+    {
+        foreach (is_array($pricing['floating_ips'] ?? null) ? $pricing['floating_ips'] : [] as $byType) {
+            if (is_array($byType) && ($byType['type'] ?? null) === ($item['type'] ?? null) && is_array($byType['prices'] ?? null)) {
+                return $this->monthlyByLocation($byType['prices'], data_get($item, 'home_location.name')) ?: null;
+            }
+        }
+
+        return $this->net(data_get($pricing, 'floating_ip.price_monthly')) ?: null;
     }
 
     /** @param  array<string, mixed>  $item */
@@ -239,7 +257,8 @@ final class HetznerCloudCollector implements Collector
             'external_id' => (string) $item['id'], 'type' => 'primary_ip',
             'name' => ($item['name'] ?? null) ?: ($item['ip'] ?? null),
             'status' => ($item['blocked'] ?? false) ? 'blocked' : 'active',
-            'region' => data_get($item, 'datacenter.location.name'),
+            // `datacenter` is what the API read before it removed that property.
+            'region' => data_get($item, 'location.name') ?? data_get($item, 'datacenter.location.name'),
             'ipv4' => ($item['type'] ?? '') === 'ipv4' ? ($item['ip'] ?? null) : null,
             'ipv6' => ($item['type'] ?? '') === 'ipv6' ? ($item['ip'] ?? null) : null,
             'specs' => ['ip' => $item['ip'] ?? null, 'ip_type' => $item['type'] ?? null, 'assignee_id' => $item['assignee_id'] ?? null],

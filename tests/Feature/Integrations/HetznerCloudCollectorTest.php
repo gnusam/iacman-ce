@@ -148,6 +148,49 @@ class HetznerCloudCollectorTest extends TestCase
         $this->assertSame(3.0, $ip->monthlyCost);
     }
 
+    public function test_a_floating_ip_is_priced_by_its_type_and_its_home_location_when_the_pricing_lists_them(): void
+    {
+        $price = fn (string $net) => ['price_monthly' => ['net' => $net, 'gross' => '9.9900']];
+        $this->fakeApi([
+            '/v1/pricing' => [['pricing' => [
+                'currency' => 'EUR',
+                'floating_ips' => [
+                    ['type' => 'ipv4', 'prices' => [['location' => 'loc-1', ...$price('4.0000')], ['location' => 'loc-2', ...$price('4.5000')]]],
+                    ['type' => 'ipv6', 'prices' => [['location' => 'loc-1', ...$price('1.2000')]]],
+                ],
+                // Deprecated by the API: only read when `floating_ips` is absent.
+                'floating_ip' => $price('3.0000'),
+            ]]],
+            '/v1/floating_ips' => [$this->listing('floating_ips', [
+                ['id' => 5, 'name' => '', 'ip' => '192.0.2.30', 'type' => 'ipv4', 'blocked' => false, 'server' => 42, 'home_location' => ['name' => 'loc-2']],
+                ['id' => 6, 'name' => 'v6', 'ip' => '2001:db8:9::', 'type' => 'ipv6', 'blocked' => false, 'server' => 42, 'home_location' => ['name' => 'loc-1']],
+            ])],
+        ]);
+
+        $found = [];
+        foreach ($this->discover() as $resource) {
+            $found[$resource->externalId] = $resource;
+        }
+
+        $this->assertSame(4.5, $found['5']->monthlyCost);
+        $this->assertSame(1.2, $found['6']->monthlyCost);
+        $this->assertSame('EUR', $found['5']->currency);
+    }
+
+    public function test_a_primary_ip_reads_its_location_and_still_the_datacenter_of_the_former_answers(): void
+    {
+        $this->fakeApi([
+            '/v1/primary_ips' => [$this->listing('primary_ips', [
+                ['id' => 71, 'name' => 'now', 'ip' => '192.0.2.41', 'type' => 'ipv4', 'blocked' => false, 'assignee_id' => 42, 'location' => ['name' => 'loc-2', 'city' => 'Elsewhere']],
+                ['id' => 72, 'name' => 'then', 'ip' => '192.0.2.42', 'type' => 'ipv4', 'blocked' => false, 'assignee_id' => 42, 'datacenter' => ['name' => 'dc-1', 'location' => ['name' => 'loc-1']]],
+            ])],
+        ]);
+
+        $this->assertSame('loc-2', $this->resource('71')->region);
+        $this->assertSame(['name' => 'loc-2'], $this->resource('71')->raw['location']);
+        $this->assertSame('loc-1', $this->resource('72')->region);
+    }
+
     public function test_primary_ips_are_listed_without_a_price(): void
     {
         $this->fakeApi();
