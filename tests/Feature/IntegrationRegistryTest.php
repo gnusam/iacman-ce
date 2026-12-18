@@ -195,7 +195,13 @@ class IntegrationRegistryTest extends TestCase
         $provider->boot();
 
         $this->assertArrayNotHasKey('fake:ping', Artisan::all());
-        $this->assertSame([], $this->app->make(Schedule::class)->events());
+        // routes/console.php adds the core schedule once the console routes are loaded: only
+        // the events of the inactive integration must be absent.
+        $commands = array_map(fn ($event) => $event->command, $this->app->make(Schedule::class)->events());
+        $this->assertFalse(
+            collect($commands)->contains(fn (string $command) => str_contains($command, 'fake:')),
+            'an inactive integration schedules nothing',
+        );
     }
 
     /**
